@@ -1,0 +1,17 @@
+# UniAD — exclude heavy artifacts / non-source
+ckpts/
+data/
+data_carla/
+viz/
+output/
+**/work_dirs/
+*.avi
+*.py[cod]
+*$py.class
+*.so
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+__pycache__/
+.ipynb_checkpoints/
+sources/
