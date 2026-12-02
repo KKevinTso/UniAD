@@ -1,0 +1,1215 @@
+{
+  "name": "UniAD",
+  "description": "面向规划的端到端自动驾驶算法框架（UniAD），按层次整合感知、预测与规划任务，并支持迁移至 mmdet3d 1.x 与 torch 2.x，同时集成 nuPlan 与 NAVSIM 数据集。 注意：本项目有超过 100 个源文件；建议将分析范围限定到子目录以加快结果生成。",
+  "languages": [
+    "cff",
+    "dockerfile",
+    "json",
+    "markdown",
+    "python",
+    "shell",
+    "txt",
+    "yaml"
+  ],
+  "frameworks": [
+    "Docker"
+  ],
+  "files": [
+    {
+      "path": ".github/FUNDING.yml",
+      "language": "yaml",
+      "sizeLines": 13,
+      "fileCategory": "config"
+    },
+    {
+      "path": ".ua/config.json",
+      "language": "json",
+      "sizeLines": 2,
+      "fileCategory": "config"
+    },
+    {
+      "path": ".ua/tmp/ua-scan-stderr.txt",
+      "language": "txt",
+      "sizeLines": 0,
+      "fileCategory": "docs"
+    },
+    {
+      "path": "CITATION.cff",
+      "language": "cff",
+      "sizeLines": 8,
+      "fileCategory": "code"
+    },
+    {
+      "path": "CODE_OF_CONDUCT.md",
+      "language": "markdown",
+      "sizeLines": 128,
+      "fileCategory": "docs"
+    },
+    {
+      "path": "README.md",
+      "language": "markdown",
+      "sizeLines": 199,
+      "fileCategory": "docs"
+    },
+    {
+      "path": "docker/Dockerfile",
+      "language": "dockerfile",
+      "sizeLines": 66,
+      "fileCategory": "infra"
+    },
+    {
+      "path": "docs/DATA_PREP.md",
+      "language": "markdown",
+      "sizeLines": 74,
+      "fileCategory": "docs"
+    },
+    {
+      "path": "docs/INSTALL.md",
+      "language": "markdown",
+      "sizeLines": 50,
+      "fileCategory": "docs"
+    },
+    {
+      "path": "docs/TRAIN_EVAL.md",
+      "language": "markdown",
+      "sizeLines": 96,
+      "fileCategory": "docs"
+    },
+    {
+      "path": "projects/__init__.py",
+      "language": "python",
+      "sizeLines": 0,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/configs/_base_/datasets/nus-3d.py",
+      "language": "python",
+      "sizeLines": 142,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/configs/_base_/default_runtime.py",
+      "language": "python",
+      "sizeLines": 18,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/configs/bevformer/base_bevformer.py",
+      "language": "python",
+      "sizeLines": 269,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/configs/stage1_track_map/base_track_map.py",
+      "language": "python",
+      "sizeLines": 589,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/configs/stage2_e2e/base_e2e.py",
+      "language": "python",
+      "sizeLines": 704,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/__init__.py",
+      "language": "python",
+      "sizeLines": 12,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/core/bbox/assigners/__init__.py",
+      "language": "python",
+      "sizeLines": 4,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/core/bbox/assigners/hungarian_assigner_3d.py",
+      "language": "python",
+      "sizeLines": 135,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/core/bbox/assigners/hungarian_assigner_3d_track.py",
+      "language": "python",
+      "sizeLines": 122,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/core/bbox/coders/__init__.py",
+      "language": "python",
+      "sizeLines": 4,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/core/bbox/coders/detr3d_track_coder.py",
+      "language": "python",
+      "sizeLines": 155,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/core/bbox/coders/nms_free_coder.py",
+      "language": "python",
+      "sizeLines": 124,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/core/bbox/match_costs/__init__.py",
+      "language": "python",
+      "sizeLines": 3,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/core/bbox/match_costs/match_cost.py",
+      "language": "python",
+      "sizeLines": 82,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/core/bbox/util.py",
+      "language": "python",
+      "sizeLines": 51,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/core/evaluation/__init__.py",
+      "language": "python",
+      "sizeLines": 0,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/core/evaluation/eval_hooks.py",
+      "language": "python",
+      "sizeLines": 91,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/datasets/__init__.py",
+      "language": "python",
+      "sizeLines": 7,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/datasets/builder.py",
+      "language": "python",
+      "sizeLines": 146,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/datasets/data_utils/data_utils.py",
+      "language": "python",
+      "sizeLines": 170,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/datasets/data_utils/rasterize.py",
+      "language": "python",
+      "sizeLines": 160,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/datasets/data_utils/trajectory_api.py",
+      "language": "python",
+      "sizeLines": 281,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/datasets/data_utils/vector_map.py",
+      "language": "python",
+      "sizeLines": 246,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/datasets/eval_utils/eval_utils.py",
+      "language": "python",
+      "sizeLines": 910,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/datasets/eval_utils/map_api.py",
+      "language": "python",
+      "sizeLines": 2355,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/datasets/eval_utils/metric_utils.py",
+      "language": "python",
+      "sizeLines": 103,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/datasets/eval_utils/nuscenes_eval.py",
+      "language": "python",
+      "sizeLines": 705,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/datasets/eval_utils/nuscenes_eval_motion.py",
+      "language": "python",
+      "sizeLines": 933,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/datasets/nuscenes_bev_dataset.py",
+      "language": "python",
+      "sizeLines": 252,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/datasets/nuscenes_e2e_dataset.py",
+      "language": "python",
+      "sizeLines": 1260,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/datasets/nuscenes_eval.py",
+      "language": "python",
+      "sizeLines": 751,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/datasets/pipelines/__init__.py",
+      "language": "python",
+      "sizeLines": 12,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/datasets/pipelines/formating.py",
+      "language": "python",
+      "sizeLines": 38,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/datasets/pipelines/loading.py",
+      "language": "python",
+      "sizeLines": 208,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/datasets/pipelines/occflow_label.py",
+      "language": "python",
+      "sizeLines": 276,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/datasets/pipelines/transform_3d.py",
+      "language": "python",
+      "sizeLines": 499,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/datasets/samplers/__init__.py",
+      "language": "python",
+      "sizeLines": 4,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/datasets/samplers/distributed_sampler.py",
+      "language": "python",
+      "sizeLines": 41,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/datasets/samplers/group_sampler.py",
+      "language": "python",
+      "sizeLines": 108,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/datasets/samplers/sampler.py",
+      "language": "python",
+      "sizeLines": 7,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/losses/__init__.py",
+      "language": "python",
+      "sizeLines": 13,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/losses/dice_loss.py",
+      "language": "python",
+      "sizeLines": 61,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/losses/mtp_loss.py",
+      "language": "python",
+      "sizeLines": 221,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/losses/occflow_loss.py",
+      "language": "python",
+      "sizeLines": 225,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/losses/planning_loss.py",
+      "language": "python",
+      "sizeLines": 76,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/losses/track_loss.py",
+      "language": "python",
+      "sizeLines": 618,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/losses/traj_loss.py",
+      "language": "python",
+      "sizeLines": 233,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/models/backbones/__init__.py",
+      "language": "python",
+      "sizeLines": 2,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/models/backbones/vovnet.py",
+      "language": "python",
+      "sizeLines": 374,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/models/hooks/__init__.py",
+      "language": "python",
+      "sizeLines": 0,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/models/hooks/hooks.py",
+      "language": "python",
+      "sizeLines": 13,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/models/opt/__init__.py",
+      "language": "python",
+      "sizeLines": 0,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/models/opt/adamw.py",
+      "language": "python",
+      "sizeLines": 130,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/models/utils/__init__.py",
+      "language": "python",
+      "sizeLines": 3,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/models/utils/bricks.py",
+      "language": "python",
+      "sizeLines": 19,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/models/utils/functional.py",
+      "language": "python",
+      "sizeLines": 142,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/models/utils/grid_mask.py",
+      "language": "python",
+      "sizeLines": 123,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/models/utils/visual.py",
+      "language": "python",
+      "sizeLines": 24,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/uniad/__init__.py",
+      "language": "python",
+      "sizeLines": 5,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/uniad/apis/__init__.py",
+      "language": "python",
+      "sizeLines": 2,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/uniad/apis/mmdet_train.py",
+      "language": "python",
+      "sizeLines": 195,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/uniad/apis/test.py",
+      "language": "python",
+      "sizeLines": 238,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/uniad/apis/train.py",
+      "language": "python",
+      "sizeLines": 61,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/uniad/dense_heads/__init__.py",
+      "language": "python",
+      "sizeLines": 5,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/uniad/dense_heads/bevformer_head.py",
+      "language": "python",
+      "sizeLines": 686,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/uniad/dense_heads/motion_head.py",
+      "language": "python",
+      "sizeLines": 563,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/uniad/dense_heads/motion_head_plugin/__init__.py",
+      "language": "python",
+      "sizeLines": 3,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/uniad/dense_heads/motion_head_plugin/base_motion_head.py",
+      "language": "python",
+      "sizeLines": 139,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/uniad/dense_heads/motion_head_plugin/modules.py",
+      "language": "python",
+      "sizeLines": 280,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/uniad/dense_heads/motion_head_plugin/motion_deformable_attn.py",
+      "language": "python",
+      "sizeLines": 631,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/uniad/dense_heads/motion_head_plugin/motion_optimization.py",
+      "language": "python",
+      "sizeLines": 218,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/uniad/dense_heads/motion_head_plugin/motion_utils.py",
+      "language": "python",
+      "sizeLines": 101,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/uniad/dense_heads/occ_head.py",
+      "language": "python",
+      "sizeLines": 476,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/uniad/dense_heads/occ_head_plugin/__init__.py",
+      "language": "python",
+      "sizeLines": 2,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/uniad/dense_heads/occ_head_plugin/metrics.py",
+      "language": "python",
+      "sizeLines": 259,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/uniad/dense_heads/occ_head_plugin/modules.py",
+      "language": "python",
+      "sizeLines": 342,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/uniad/dense_heads/occ_head_plugin/utils.py",
+      "language": "python",
+      "sizeLines": 87,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/uniad/dense_heads/panseg_head.py",
+      "language": "python",
+      "sizeLines": 1311,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/uniad/dense_heads/planning_head.py",
+      "language": "python",
+      "sizeLines": 248,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/uniad/dense_heads/planning_head_plugin/__init__.py",
+      "language": "python",
+      "sizeLines": 1,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/uniad/dense_heads/planning_head_plugin/collision_optimization.py",
+      "language": "python",
+      "sizeLines": 116,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/uniad/dense_heads/planning_head_plugin/planning_metrics.py",
+      "language": "python",
+      "sizeLines": 148,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/uniad/dense_heads/seg_head_plugin/__init__.py",
+      "language": "python",
+      "sizeLines": 4,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/uniad/dense_heads/seg_head_plugin/seg_assigner.py",
+      "language": "python",
+      "sizeLines": 446,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/uniad/dense_heads/seg_head_plugin/seg_deformable_transformer.py",
+      "language": "python",
+      "sizeLines": 383,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/uniad/dense_heads/seg_head_plugin/seg_detr_head.py",
+      "language": "python",
+      "sizeLines": 689,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/uniad/dense_heads/seg_head_plugin/seg_mask_head.py",
+      "language": "python",
+      "sizeLines": 393,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/uniad/dense_heads/seg_head_plugin/seg_utils.py",
+      "language": "python",
+      "sizeLines": 7,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/uniad/dense_heads/track_head.py",
+      "language": "python",
+      "sizeLines": 534,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/uniad/dense_heads/track_head_plugin/__init__.py",
+      "language": "python",
+      "sizeLines": 2,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/uniad/dense_heads/track_head_plugin/modules.py",
+      "language": "python",
+      "sizeLines": 254,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/uniad/dense_heads/track_head_plugin/track_instance.py",
+      "language": "python",
+      "sizeLines": 197,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/uniad/dense_heads/track_head_plugin/tracker.py",
+      "language": "python",
+      "sizeLines": 41,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/uniad/detectors/__init__.py",
+      "language": "python",
+      "sizeLines": 1,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/uniad/detectors/bevformer.py",
+      "language": "python",
+      "sizeLines": 291,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/uniad/detectors/uniad_e2e.py",
+      "language": "python",
+      "sizeLines": 363,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/uniad/detectors/uniad_track.py",
+      "language": "python",
+      "sizeLines": 849,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/uniad/hooks/__init__.py",
+      "language": "python",
+      "sizeLines": 0,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/uniad/hooks/custom_hooks.py",
+      "language": "python",
+      "sizeLines": 13,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/uniad/modules/__init__.py",
+      "language": "python",
+      "sizeLines": 6,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/uniad/modules/custom_base_transformer_layer.py",
+      "language": "python",
+      "sizeLines": 243,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/uniad/modules/decoder.py",
+      "language": "python",
+      "sizeLines": 345,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/uniad/modules/encoder.py",
+      "language": "python",
+      "sizeLines": 402,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/uniad/modules/multi_scale_deformable_attn_function.py",
+      "language": "python",
+      "sizeLines": 163,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/uniad/modules/spatial_cross_attention.py",
+      "language": "python",
+      "sizeLines": 398,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/uniad/modules/temporal_self_attention.py",
+      "language": "python",
+      "sizeLines": 269,
+      "fileCategory": "code"
+    },
+    {
+      "path": "projects/mmdet3d_plugin/uniad/modules/transformer.py",
+      "language": "python",
+      "sizeLines": 325,
+      "fileCategory": "code"
+    },
+    {
+      "path": "requirements.txt",
+      "language": "txt",
+      "sizeLines": 12,
+      "fileCategory": "docs"
+    },
+    {
+      "path": "tools/analysis_tools/__init__.py",
+      "language": "python",
+      "sizeLines": 0,
+      "fileCategory": "code"
+    },
+    {
+      "path": "tools/analysis_tools/analyze_logs.py",
+      "language": "python",
+      "sizeLines": 201,
+      "fileCategory": "code"
+    },
+    {
+      "path": "tools/analysis_tools/benchmark.py",
+      "language": "python",
+      "sizeLines": 98,
+      "fileCategory": "code"
+    },
+    {
+      "path": "tools/analysis_tools/visualize/bev_visual.py",
+      "language": "python",
+      "sizeLines": 476,
+      "fileCategory": "code"
+    },
+    {
+      "path": "tools/analysis_tools/visualize/render/base_render.py",
+      "language": "python",
+      "sizeLines": 32,
+      "fileCategory": "code"
+    },
+    {
+      "path": "tools/analysis_tools/visualize/render/bev_render.py",
+      "language": "python",
+      "sizeLines": 264,
+      "fileCategory": "code"
+    },
+    {
+      "path": "tools/analysis_tools/visualize/render/cam_render.py",
+      "language": "python",
+      "sizeLines": 202,
+      "fileCategory": "code"
+    },
+    {
+      "path": "tools/analysis_tools/visualize/run.py",
+      "language": "python",
+      "sizeLines": 338,
+      "fileCategory": "code"
+    },
+    {
+      "path": "tools/analysis_tools/visualize/utils.py",
+      "language": "python",
+      "sizeLines": 135,
+      "fileCategory": "code"
+    },
+    {
+      "path": "tools/create_data.py",
+      "language": "python",
+      "sizeLines": 110,
+      "fileCategory": "code"
+    },
+    {
+      "path": "tools/data_converter/__init__.py",
+      "language": "python",
+      "sizeLines": 1,
+      "fileCategory": "code"
+    },
+    {
+      "path": "tools/data_converter/uniad_nuscenes_converter.py",
+      "language": "python",
+      "sizeLines": 720,
+      "fileCategory": "code"
+    },
+    {
+      "path": "tools/test.py",
+      "language": "python",
+      "sizeLines": 262,
+      "fileCategory": "code"
+    },
+    {
+      "path": "tools/train.py",
+      "language": "python",
+      "sizeLines": 255,
+      "fileCategory": "code"
+    },
+    {
+      "path": "tools/uniad_create_data.sh",
+      "language": "shell",
+      "sizeLines": 6,
+      "fileCategory": "script"
+    },
+    {
+      "path": "tools/uniad_dist_eval.sh",
+      "language": "shell",
+      "sizeLines": 30,
+      "fileCategory": "script"
+    },
+    {
+      "path": "tools/uniad_dist_train.sh",
+      "language": "shell",
+      "sizeLines": 35,
+      "fileCategory": "script"
+    },
+    {
+      "path": "tools/uniad_slurm_eval.sh",
+      "language": "shell",
+      "sizeLines": 41,
+      "fileCategory": "script"
+    },
+    {
+      "path": "tools/uniad_slurm_train.sh",
+      "language": "shell",
+      "sizeLines": 38,
+      "fileCategory": "script"
+    },
+    {
+      "path": "tools/uniad_vis_result.sh",
+      "language": "shell",
+      "sizeLines": 6,
+      "fileCategory": "script"
+    }
+  ],
+  "totalFiles": 139,
+  "filteredByIgnore": 0,
+  "estimatedComplexity": "moderate",
+  "importMap": {
+    ".github/FUNDING.yml": [],
+    ".ua/config.json": [],
+    ".ua/tmp/ua-scan-stderr.txt": [],
+    "CITATION.cff": [],
+    "CODE_OF_CONDUCT.md": [],
+    "README.md": [],
+    "docker/Dockerfile": [],
+    "docs/DATA_PREP.md": [],
+    "docs/INSTALL.md": [],
+    "docs/TRAIN_EVAL.md": [],
+    "projects/__init__.py": [],
+    "projects/configs/_base_/datasets/nus-3d.py": [],
+    "projects/configs/_base_/default_runtime.py": [],
+    "projects/configs/bevformer/base_bevformer.py": [],
+    "projects/configs/stage1_track_map/base_track_map.py": [],
+    "projects/configs/stage2_e2e/base_e2e.py": [],
+    "projects/mmdet3d_plugin/__init__.py": [
+      "projects/mmdet3d_plugin/core/bbox/assigners/hungarian_assigner_3d.py",
+      "projects/mmdet3d_plugin/core/bbox/coders/nms_free_coder.py",
+      "projects/mmdet3d_plugin/core/bbox/match_costs/__init__.py",
+      "projects/mmdet3d_plugin/core/evaluation/eval_hooks.py",
+      "projects/mmdet3d_plugin/datasets/pipelines/__init__.py",
+      "projects/mmdet3d_plugin/losses/__init__.py",
+      "projects/mmdet3d_plugin/models/backbones/vovnet.py",
+      "projects/mmdet3d_plugin/models/opt/adamw.py",
+      "projects/mmdet3d_plugin/models/utils/__init__.py",
+      "projects/mmdet3d_plugin/uniad/__init__.py"
+    ],
+    "projects/mmdet3d_plugin/core/bbox/assigners/__init__.py": [
+      "projects/mmdet3d_plugin/core/bbox/assigners/hungarian_assigner_3d.py",
+      "projects/mmdet3d_plugin/core/bbox/assigners/hungarian_assigner_3d_track.py"
+    ],
+    "projects/mmdet3d_plugin/core/bbox/assigners/hungarian_assigner_3d.py": [
+      "projects/mmdet3d_plugin/core/bbox/util.py"
+    ],
+    "projects/mmdet3d_plugin/core/bbox/assigners/hungarian_assigner_3d_track.py": [],
+    "projects/mmdet3d_plugin/core/bbox/coders/__init__.py": [
+      "projects/mmdet3d_plugin/core/bbox/coders/detr3d_track_coder.py",
+      "projects/mmdet3d_plugin/core/bbox/coders/nms_free_coder.py"
+    ],
+    "projects/mmdet3d_plugin/core/bbox/coders/detr3d_track_coder.py": [
+      "projects/mmdet3d_plugin/core/bbox/util.py"
+    ],
+    "projects/mmdet3d_plugin/core/bbox/coders/nms_free_coder.py": [
+      "projects/mmdet3d_plugin/core/bbox/util.py"
+    ],
+    "projects/mmdet3d_plugin/core/bbox/match_costs/__init__.py": [
+      "projects/mmdet3d_plugin/core/bbox/match_costs/match_cost.py"
+    ],
+    "projects/mmdet3d_plugin/core/bbox/match_costs/match_cost.py": [],
+    "projects/mmdet3d_plugin/core/bbox/util.py": [],
+    "projects/mmdet3d_plugin/core/evaluation/__init__.py": [
+      "projects/mmdet3d_plugin/core/evaluation/eval_hooks.py"
+    ],
+    "projects/mmdet3d_plugin/core/evaluation/eval_hooks.py": [],
+    "projects/mmdet3d_plugin/datasets/__init__.py": [
+      "projects/mmdet3d_plugin/datasets/builder.py",
+      "projects/mmdet3d_plugin/datasets/nuscenes_bev_dataset.py",
+      "projects/mmdet3d_plugin/datasets/nuscenes_e2e_dataset.py"
+    ],
+    "projects/mmdet3d_plugin/datasets/builder.py": [
+      "projects/mmdet3d_plugin/datasets/samplers/distributed_sampler.py",
+      "projects/mmdet3d_plugin/datasets/samplers/group_sampler.py",
+      "projects/mmdet3d_plugin/datasets/samplers/sampler.py"
+    ],
+    "projects/mmdet3d_plugin/datasets/data_utils/data_utils.py": [],
+    "projects/mmdet3d_plugin/datasets/data_utils/rasterize.py": [],
+    "projects/mmdet3d_plugin/datasets/data_utils/trajectory_api.py": [],
+    "projects/mmdet3d_plugin/datasets/data_utils/vector_map.py": [],
+    "projects/mmdet3d_plugin/datasets/eval_utils/eval_utils.py": [
+      "projects/mmdet3d_plugin/datasets/eval_utils/metric_utils.py"
+    ],
+    "projects/mmdet3d_plugin/datasets/eval_utils/map_api.py": [],
+    "projects/mmdet3d_plugin/datasets/eval_utils/metric_utils.py": [],
+    "projects/mmdet3d_plugin/datasets/eval_utils/nuscenes_eval.py": [],
+    "projects/mmdet3d_plugin/datasets/eval_utils/nuscenes_eval_motion.py": [
+      "projects/mmdet3d_plugin/datasets/eval_utils/eval_utils.py",
+      "projects/mmdet3d_plugin/datasets/eval_utils/metric_utils.py"
+    ],
+    "projects/mmdet3d_plugin/datasets/nuscenes_bev_dataset.py": [
+      "projects/mmdet3d_plugin/datasets/nuscenes_eval.py",
+      "projects/mmdet3d_plugin/models/utils/visual.py"
+    ],
+    "projects/mmdet3d_plugin/datasets/nuscenes_e2e_dataset.py": [
+      "projects/mmdet3d_plugin/datasets/data_utils/data_utils.py",
+      "projects/mmdet3d_plugin/datasets/data_utils/rasterize.py",
+      "projects/mmdet3d_plugin/datasets/data_utils/trajectory_api.py",
+      "projects/mmdet3d_plugin/datasets/data_utils/vector_map.py",
+      "projects/mmdet3d_plugin/datasets/eval_utils/map_api.py",
+      "projects/mmdet3d_plugin/datasets/eval_utils/nuscenes_eval.py",
+      "projects/mmdet3d_plugin/datasets/eval_utils/nuscenes_eval_motion.py"
+    ],
+    "projects/mmdet3d_plugin/datasets/nuscenes_eval.py": [],
+    "projects/mmdet3d_plugin/datasets/pipelines/__init__.py": [
+      "projects/mmdet3d_plugin/datasets/pipelines/formating.py",
+      "projects/mmdet3d_plugin/datasets/pipelines/loading.py",
+      "projects/mmdet3d_plugin/datasets/pipelines/occflow_label.py",
+      "projects/mmdet3d_plugin/datasets/pipelines/transform_3d.py"
+    ],
+    "projects/mmdet3d_plugin/datasets/pipelines/formating.py": [],
+    "projects/mmdet3d_plugin/datasets/pipelines/loading.py": [],
+    "projects/mmdet3d_plugin/datasets/pipelines/occflow_label.py": [
+      "projects/mmdet3d_plugin/uniad/dense_heads/occ_head_plugin/__init__.py"
+    ],
+    "projects/mmdet3d_plugin/datasets/pipelines/transform_3d.py": [],
+    "projects/mmdet3d_plugin/datasets/samplers/__init__.py": [
+      "projects/mmdet3d_plugin/datasets/samplers/distributed_sampler.py",
+      "projects/mmdet3d_plugin/datasets/samplers/group_sampler.py",
+      "projects/mmdet3d_plugin/datasets/samplers/sampler.py"
+    ],
+    "projects/mmdet3d_plugin/datasets/samplers/distributed_sampler.py": [
+      "projects/mmdet3d_plugin/datasets/samplers/sampler.py"
+    ],
+    "projects/mmdet3d_plugin/datasets/samplers/group_sampler.py": [
+      "projects/mmdet3d_plugin/datasets/samplers/sampler.py"
+    ],
+    "projects/mmdet3d_plugin/datasets/samplers/sampler.py": [],
+    "projects/mmdet3d_plugin/losses/__init__.py": [
+      "projects/mmdet3d_plugin/losses/dice_loss.py",
+      "projects/mmdet3d_plugin/losses/mtp_loss.py",
+      "projects/mmdet3d_plugin/losses/occflow_loss.py",
+      "projects/mmdet3d_plugin/losses/planning_loss.py",
+      "projects/mmdet3d_plugin/losses/track_loss.py",
+      "projects/mmdet3d_plugin/losses/traj_loss.py"
+    ],
+    "projects/mmdet3d_plugin/losses/dice_loss.py": [],
+    "projects/mmdet3d_plugin/losses/mtp_loss.py": [],
+    "projects/mmdet3d_plugin/losses/occflow_loss.py": [],
+    "projects/mmdet3d_plugin/losses/planning_loss.py": [],
+    "projects/mmdet3d_plugin/losses/track_loss.py": [
+      "projects/mmdet3d_plugin/core/bbox/util.py",
+      "projects/mmdet3d_plugin/uniad/dense_heads/track_head_plugin/__init__.py"
+    ],
+    "projects/mmdet3d_plugin/losses/traj_loss.py": [],
+    "projects/mmdet3d_plugin/models/backbones/__init__.py": [
+      "projects/mmdet3d_plugin/models/backbones/vovnet.py"
+    ],
+    "projects/mmdet3d_plugin/models/backbones/vovnet.py": [],
+    "projects/mmdet3d_plugin/models/hooks/__init__.py": [
+      "projects/mmdet3d_plugin/models/hooks/hooks.py"
+    ],
+    "projects/mmdet3d_plugin/models/hooks/hooks.py": [
+      "projects/mmdet3d_plugin/models/utils/__init__.py"
+    ],
+    "projects/mmdet3d_plugin/models/opt/__init__.py": [
+      "projects/mmdet3d_plugin/models/opt/adamw.py"
+    ],
+    "projects/mmdet3d_plugin/models/opt/adamw.py": [],
+    "projects/mmdet3d_plugin/models/utils/__init__.py": [
+      "projects/mmdet3d_plugin/models/utils/bricks.py",
+      "projects/mmdet3d_plugin/models/utils/grid_mask.py",
+      "projects/mmdet3d_plugin/models/utils/visual.py"
+    ],
+    "projects/mmdet3d_plugin/models/utils/bricks.py": [],
+    "projects/mmdet3d_plugin/models/utils/functional.py": [],
+    "projects/mmdet3d_plugin/models/utils/grid_mask.py": [],
+    "projects/mmdet3d_plugin/models/utils/visual.py": [],
+    "projects/mmdet3d_plugin/uniad/__init__.py": [
+      "projects/mmdet3d_plugin/uniad/dense_heads/__init__.py",
+      "projects/mmdet3d_plugin/uniad/detectors/__init__.py",
+      "projects/mmdet3d_plugin/uniad/hooks/__init__.py",
+      "projects/mmdet3d_plugin/uniad/modules/__init__.py"
+    ],
+    "projects/mmdet3d_plugin/uniad/apis/__init__.py": [
+      "projects/mmdet3d_plugin/uniad/apis/mmdet_train.py",
+      "projects/mmdet3d_plugin/uniad/apis/train.py"
+    ],
+    "projects/mmdet3d_plugin/uniad/apis/mmdet_train.py": [
+      "projects/mmdet3d_plugin/core/evaluation/eval_hooks.py",
+      "projects/mmdet3d_plugin/datasets/__init__.py",
+      "projects/mmdet3d_plugin/datasets/builder.py"
+    ],
+    "projects/mmdet3d_plugin/uniad/apis/test.py": [
+      "projects/mmdet3d_plugin/uniad/dense_heads/occ_head_plugin/__init__.py",
+      "projects/mmdet3d_plugin/uniad/dense_heads/planning_head_plugin/__init__.py"
+    ],
+    "projects/mmdet3d_plugin/uniad/apis/train.py": [
+      "projects/mmdet3d_plugin/uniad/apis/mmdet_train.py"
+    ],
+    "projects/mmdet3d_plugin/uniad/dense_heads/__init__.py": [
+      "projects/mmdet3d_plugin/uniad/dense_heads/bevformer_head.py",
+      "projects/mmdet3d_plugin/uniad/dense_heads/motion_head.py",
+      "projects/mmdet3d_plugin/uniad/dense_heads/occ_head.py",
+      "projects/mmdet3d_plugin/uniad/dense_heads/panseg_head.py",
+      "projects/mmdet3d_plugin/uniad/dense_heads/planning_head.py",
+      "projects/mmdet3d_plugin/uniad/dense_heads/track_head.py"
+    ],
+    "projects/mmdet3d_plugin/uniad/dense_heads/bevformer_head.py": [
+      "projects/mmdet3d_plugin/core/bbox/util.py"
+    ],
+    "projects/mmdet3d_plugin/uniad/dense_heads/motion_head.py": [
+      "projects/mmdet3d_plugin/models/utils/functional.py",
+      "projects/mmdet3d_plugin/uniad/dense_heads/motion_head_plugin/base_motion_head.py",
+      "projects/mmdet3d_plugin/uniad/dense_heads/motion_head_plugin/motion_utils.py"
+    ],
+    "projects/mmdet3d_plugin/uniad/dense_heads/motion_head_plugin/__init__.py": [
+      "projects/mmdet3d_plugin/uniad/dense_heads/motion_head_plugin/modules.py",
+      "projects/mmdet3d_plugin/uniad/dense_heads/motion_head_plugin/motion_deformable_attn.py",
+      "projects/mmdet3d_plugin/uniad/dense_heads/motion_head_plugin/motion_optimization.py",
+      "projects/mmdet3d_plugin/uniad/dense_heads/motion_head_plugin/motion_utils.py"
+    ],
+    "projects/mmdet3d_plugin/uniad/dense_heads/motion_head_plugin/base_motion_head.py": [],
+    "projects/mmdet3d_plugin/uniad/dense_heads/motion_head_plugin/modules.py": [
+      "projects/mmdet3d_plugin/models/utils/functional.py"
+    ],
+    "projects/mmdet3d_plugin/uniad/dense_heads/motion_head_plugin/motion_deformable_attn.py": [
+      "projects/mmdet3d_plugin/uniad/modules/multi_scale_deformable_attn_function.py"
+    ],
+    "projects/mmdet3d_plugin/uniad/dense_heads/motion_head_plugin/motion_optimization.py": [],
+    "projects/mmdet3d_plugin/uniad/dense_heads/motion_head_plugin/motion_utils.py": [
+      "projects/mmdet3d_plugin/uniad/dense_heads/motion_head_plugin/motion_optimization.py"
+    ],
+    "projects/mmdet3d_plugin/uniad/dense_heads/occ_head.py": [
+      "projects/mmdet3d_plugin/uniad/dense_heads/occ_head_plugin/__init__.py"
+    ],
+    "projects/mmdet3d_plugin/uniad/dense_heads/occ_head_plugin/__init__.py": [
+      "projects/mmdet3d_plugin/uniad/dense_heads/occ_head_plugin/metrics.py",
+      "projects/mmdet3d_plugin/uniad/dense_heads/occ_head_plugin/modules.py",
+      "projects/mmdet3d_plugin/uniad/dense_heads/occ_head_plugin/utils.py"
+    ],
+    "projects/mmdet3d_plugin/uniad/dense_heads/occ_head_plugin/metrics.py": [],
+    "projects/mmdet3d_plugin/uniad/dense_heads/occ_head_plugin/modules.py": [
+      "projects/mmdet3d_plugin/uniad/dense_heads/occ_head_plugin/utils.py"
+    ],
+    "projects/mmdet3d_plugin/uniad/dense_heads/occ_head_plugin/utils.py": [],
+    "projects/mmdet3d_plugin/uniad/dense_heads/panseg_head.py": [
+      "projects/mmdet3d_plugin/uniad/dense_heads/seg_head_plugin/__init__.py"
+    ],
+    "projects/mmdet3d_plugin/uniad/dense_heads/planning_head.py": [
+      "projects/mmdet3d_plugin/models/utils/functional.py",
+      "projects/mmdet3d_plugin/uniad/dense_heads/planning_head_plugin/__init__.py"
+    ],
+    "projects/mmdet3d_plugin/uniad/dense_heads/planning_head_plugin/__init__.py": [
+      "projects/mmdet3d_plugin/uniad/dense_heads/planning_head_plugin/collision_optimization.py",
+      "projects/mmdet3d_plugin/uniad/dense_heads/planning_head_plugin/planning_metrics.py"
+    ],
+    "projects/mmdet3d_plugin/uniad/dense_heads/planning_head_plugin/collision_optimization.py": [],
+    "projects/mmdet3d_plugin/uniad/dense_heads/planning_head_plugin/planning_metrics.py": [
+      "projects/mmdet3d_plugin/uniad/dense_heads/occ_head_plugin/__init__.py"
+    ],
+    "projects/mmdet3d_plugin/uniad/dense_heads/seg_head_plugin/__init__.py": [
+      "projects/mmdet3d_plugin/uniad/dense_heads/seg_head_plugin/seg_assigner.py",
+      "projects/mmdet3d_plugin/uniad/dense_heads/seg_head_plugin/seg_deformable_transformer.py",
+      "projects/mmdet3d_plugin/uniad/dense_heads/seg_head_plugin/seg_detr_head.py",
+      "projects/mmdet3d_plugin/uniad/dense_heads/seg_head_plugin/seg_mask_head.py",
+      "projects/mmdet3d_plugin/uniad/dense_heads/seg_head_plugin/seg_utils.py"
+    ],
+    "projects/mmdet3d_plugin/uniad/dense_heads/seg_head_plugin/seg_assigner.py": [],
+    "projects/mmdet3d_plugin/uniad/dense_heads/seg_head_plugin/seg_deformable_transformer.py": [],
+    "projects/mmdet3d_plugin/uniad/dense_heads/seg_head_plugin/seg_detr_head.py": [],
+    "projects/mmdet3d_plugin/uniad/dense_heads/seg_head_plugin/seg_mask_head.py": [],
+    "projects/mmdet3d_plugin/uniad/dense_heads/seg_head_plugin/seg_utils.py": [],
+    "projects/mmdet3d_plugin/uniad/dense_heads/track_head.py": [
+      "projects/mmdet3d_plugin/core/bbox/util.py"
+    ],
+    "projects/mmdet3d_plugin/uniad/dense_heads/track_head_plugin/__init__.py": [
+      "projects/mmdet3d_plugin/uniad/dense_heads/track_head_plugin/modules.py",
+      "projects/mmdet3d_plugin/uniad/dense_heads/track_head_plugin/track_instance.py",
+      "projects/mmdet3d_plugin/uniad/dense_heads/track_head_plugin/tracker.py"
+    ],
+    "projects/mmdet3d_plugin/uniad/dense_heads/track_head_plugin/modules.py": [
+      "projects/mmdet3d_plugin/uniad/dense_heads/track_head_plugin/track_instance.py"
+    ],
+    "projects/mmdet3d_plugin/uniad/dense_heads/track_head_plugin/track_instance.py": [],
+    "projects/mmdet3d_plugin/uniad/dense_heads/track_head_plugin/tracker.py": [
+      "projects/mmdet3d_plugin/core/bbox/util.py",
+      "projects/mmdet3d_plugin/uniad/dense_heads/track_head_plugin/track_instance.py"
+    ],
+    "projects/mmdet3d_plugin/uniad/detectors/__init__.py": [
+      "projects/mmdet3d_plugin/uniad/detectors/bevformer.py",
+      "projects/mmdet3d_plugin/uniad/detectors/uniad_e2e.py"
+    ],
+    "projects/mmdet3d_plugin/uniad/detectors/bevformer.py": [
+      "projects/mmdet3d_plugin/models/utils/bricks.py",
+      "projects/mmdet3d_plugin/models/utils/grid_mask.py"
+    ],
+    "projects/mmdet3d_plugin/uniad/detectors/uniad_e2e.py": [
+      "projects/mmdet3d_plugin/uniad/dense_heads/seg_head_plugin/__init__.py",
+      "projects/mmdet3d_plugin/uniad/detectors/uniad_track.py"
+    ],
+    "projects/mmdet3d_plugin/uniad/detectors/uniad_track.py": [
+      "projects/mmdet3d_plugin/core/bbox/util.py",
+      "projects/mmdet3d_plugin/models/utils/grid_mask.py",
+      "projects/mmdet3d_plugin/uniad/dense_heads/track_head_plugin/__init__.py"
+    ],
+    "projects/mmdet3d_plugin/uniad/hooks/__init__.py": [
+      "projects/mmdet3d_plugin/uniad/hooks/custom_hooks.py"
+    ],
+    "projects/mmdet3d_plugin/uniad/hooks/custom_hooks.py": [],
+    "projects/mmdet3d_plugin/uniad/modules/__init__.py": [
+      "projects/mmdet3d_plugin/uniad/modules/decoder.py",
+      "projects/mmdet3d_plugin/uniad/modules/encoder.py",
+      "projects/mmdet3d_plugin/uniad/modules/spatial_cross_attention.py",
+      "projects/mmdet3d_plugin/uniad/modules/temporal_self_attention.py",
+      "projects/mmdet3d_plugin/uniad/modules/transformer.py"
+    ],
+    "projects/mmdet3d_plugin/uniad/modules/custom_base_transformer_layer.py": [],
+    "projects/mmdet3d_plugin/uniad/modules/decoder.py": [
+      "projects/mmdet3d_plugin/uniad/modules/multi_scale_deformable_attn_function.py"
+    ],
+    "projects/mmdet3d_plugin/uniad/modules/encoder.py": [
+      "projects/mmdet3d_plugin/uniad/modules/custom_base_transformer_layer.py"
+    ],
+    "projects/mmdet3d_plugin/uniad/modules/multi_scale_deformable_attn_function.py": [],
+    "projects/mmdet3d_plugin/uniad/modules/spatial_cross_attention.py": [
+      "projects/mmdet3d_plugin/uniad/modules/multi_scale_deformable_attn_function.py"
+    ],
+    "projects/mmdet3d_plugin/uniad/modules/temporal_self_attention.py": [
+      "projects/mmdet3d_plugin/uniad/modules/multi_scale_deformable_attn_function.py"
+    ],
+    "projects/mmdet3d_plugin/uniad/modules/transformer.py": [
+      "projects/mmdet3d_plugin/uniad/modules/decoder.py",
+      "projects/mmdet3d_plugin/uniad/modules/spatial_cross_attention.py",
+      "projects/mmdet3d_plugin/uniad/modules/temporal_self_attention.py"
+    ],
+    "requirements.txt": [],
+    "tools/analysis_tools/__init__.py": [],
+    "tools/analysis_tools/analyze_logs.py": [],
+    "tools/analysis_tools/benchmark.py": [
+      "projects/mmdet3d_plugin/datasets/__init__.py",
+      "projects/mmdet3d_plugin/datasets/builder.py"
+    ],
+    "tools/analysis_tools/visualize/bev_visual.py": [],
+    "tools/analysis_tools/visualize/render/base_render.py": [],
+    "tools/analysis_tools/visualize/render/bev_render.py": [
+      "tools/analysis_tools/visualize/render/base_render.py",
+      "tools/analysis_tools/visualize/utils.py"
+    ],
+    "tools/analysis_tools/visualize/render/cam_render.py": [
+      "tools/analysis_tools/visualize/render/base_render.py",
+      "tools/analysis_tools/visualize/utils.py"
+    ],
+    "tools/analysis_tools/visualize/run.py": [
+      "projects/mmdet3d_plugin/datasets/eval_utils/map_api.py",
+      "projects/mmdet3d_plugin/datasets/nuscenes_e2e_dataset.py",
+      "tools/analysis_tools/visualize/render/bev_render.py",
+      "tools/analysis_tools/visualize/render/cam_render.py",
+      "tools/analysis_tools/visualize/utils.py"
+    ],
+    "tools/analysis_tools/visualize/utils.py": [],
+    "tools/create_data.py": [
+      "tools/data_converter/__init__.py",
+      "tools/data_converter/uniad_nuscenes_converter.py"
+    ],
+    "tools/data_converter/__init__.py": [],
+    "tools/data_converter/uniad_nuscenes_converter.py": [],
+    "tools/test.py": [
+      "projects/mmdet3d_plugin/datasets/builder.py",
+      "projects/mmdet3d_plugin/uniad/apis/test.py"
+    ],
+    "tools/train.py": [],
+    "tools/uniad_create_data.sh": [],
+    "tools/uniad_dist_eval.sh": [],
+    "tools/uniad_dist_train.sh": [],
+    "tools/uniad_slurm_eval.sh": [],
+    "tools/uniad_slurm_train.sh": [],
+    "tools/uniad_vis_result.sh": []
+  }
+}

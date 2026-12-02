@@ -1,0 +1,1579 @@
+{
+  "version": 1,
+  "generatedAt": "2026-11-30T12:19:07.457475Z",
+  "files": {
+    "README.md": {
+      "overview": "项目入口文档，从规划导向（planning-oriented）视角定义 UniAD：感知、预测与规划按层次串联，最终服务自车轨迹决策。规控工程师应先抓住两阶段训练、planning 指标（L2 / Col. Rate）与模型主控文件 uniad_e2e.py 的位置，建立「模型输出如何对齐规划目标」的全局地图。",
+      "sections": [
+        {
+          "title": "规划导向定位",
+          "lineRange": [
+            1,
+            59
+          ],
+          "explanation": "标题与 Highlights 明确 UniAD 不是松散多任务拼接，而是按 perception→prediction→planning 层次组织。对规控同学，这意味着下游规划头会消费上游 track/map/motion/occ 的结构化表示，而不是独立模块后处理。SOTA 数字里 motion minADE、occ IoU、planning avg.Col 是后续读代码时应对齐的核心指标。",
+          "tourOrder": 1
+        },
+        {
+          "title": "入门与版本说明",
+          "lineRange": [
+            60,
+            90
+          ],
+          "explanation": "News 与 Getting Started 指向安装、数据准备与 TRAIN_EVAL 评测路径。UniAD 2.0 迁移到 mmdet3d 1.x / torch 2.x，但强调现有 workflow 可复现；规控实验应优先按文档链路跑通 stage1 评测，再进入 planning 相关 stage2。",
+          "tourOrder": 1
+        },
+        {
+          "title": "两阶段结果与指标",
+          "lineRange": [
+            91,
+            157
+          ],
+          "explanation": "Stage1 只训 track+map（queue_length=5），为端到端提供稳定感知初始化；Stage2 联合优化含 motion/occ/planning（queue_length=3）。Planning 表给出 1–3s 的 L2 与碰撞率，这是规控评测最直接对照的接口语义：轨迹几何误差 vs 安全性。Checkpoint Usage 说明如何用 load_from 续训。",
+          "tourOrder": 1
+        },
+        {
+          "title": "模型结构入口",
+          "lineRange": [
+            158,
+            199
+          ],
+          "explanation": "文档点明整体管线由 uniad_e2e.py 调度，各任务实现落在 dense_heads（如 motion_head）。对规控读者，后续读代码应从该协调器沿 track query → motion/occ → planning 追踪张量与轨迹接口，而不是从 backbone 细节入手。",
+          "tourOrder": 1
+        }
+      ]
+    },
+    "docs/TRAIN_EVAL.md": {
+      "overview": "训练与评测操作手册：说明 stage1/stage2 如何启动、显存与 GPU 约束，以及评测/可视化命令。规控同学可从这里确认 planning 指标何时随 stage2 评测出现，以及如何用分布式脚本复现 L2/碰撞率实验。",
+      "sections": [
+        {
+          "title": "评测示例与基线",
+          "lineRange": [
+            1,
+            22
+          ],
+          "explanation": "先用 stage1 track_map 配置与预训练权重跑分布式评测，期望 AMOTA≈0.394。这是环境与数据是否就绪的冒烟测试；GPU 数非 8 时结果可能略有偏差，对比 planning 指标前应先稳住这条感知基线。",
+          "tourOrder": 2
+        },
+        {
+          "title": "显存与两阶段策略",
+          "lineRange": [
+            23,
+            35
+          ],
+          "explanation": "Stage1 约 50GB（可把 queue_length 从 5 降到 3 省显存）；Stage2 约 17GB，因为冻结 BEV encoder、专注 task-specific queries。对规控实验很关键：规划相关学习主要发生在 stage2，且显存门槛更低，便于在 V100/3090 上迭代 planning 头与损失权重。",
+          "tourOrder": 2
+        },
+        {
+          "title": "训练命令",
+          "lineRange": [
+            38,
+            66
+          ],
+          "explanation": "uniad_dist_train.sh 承接 BEVFormer backbone、stage1 track_map 等配置。实际跑规划端到端时应对应 stage2 配置；shell 只负责进程拓扑，模型与 planning 超参仍在 config 的 Python dict 中。",
+          "tourOrder": 2
+        },
+        {
+          "title": "评测与可视化",
+          "lineRange": [
+            68,
+            96
+          ],
+          "explanation": "uniad_dist_eval.sh 用 config+ckpt 做多卡评测；visualization 把 RESULTS.pkl 投到相机视角生成 demo。规控调试轨迹/碰撞时，常用这条链路对照 planning 输出与 GT waypoints。",
+          "tourOrder": 2
+        }
+      ]
+    },
+    "tools/train.py": {
+      "overview": "训练 CLI 入口：解析参数、加载 config、导入 UniAD plugin、构建数据集与模型，并调用 custom_train_model。规控同学改 planning 超参通常改 config，而本文件决定分布式、确定性与 work_dir 如何落到实验目录。",
+      "sections": [
+        {
+          "title": "参数解析",
+          "lineRange": [
+            1,
+            96
+          ],
+          "explanation": "parse_args 提供 config、work-dir、resume、launcher、deterministic、cfg-options 等开关。`--cfg-options` 可在不改文件的情况下覆盖 planning 损失权重等字段；`--deterministic` 与 shell 包装配合，便于复现规划指标对比实验。",
+          "tourOrder": 3
+        },
+        {
+          "title": "Config 与 plugin 加载",
+          "lineRange": [
+            99,
+            168
+          ],
+          "explanation": "main 先 Config.fromfile，再按 plugin/plugin_dir 动态 import，从而注册 UniAD 的 DETECTORS/HEADS。随后初始化分布式、设置 gpu_ids 与可选的 lr 线性缩放。没有正确导入 plugin，规划头等自定义模块不会进入 registry。",
+          "tourOrder": 3
+        },
+        {
+          "title": "构建模型并开训",
+          "lineRange": [
+            170,
+            255
+          ],
+          "explanation": "build_model + init_weights 后构建 train（及可选 val）dataset，把 CLASSES 写入 checkpoint meta，最后交给 custom_train_model。入口末尾用 fork start method 规避 nuScenes pickle 问题。规控侧应记住：真正的 perception→planning 前向在模型类里，本脚本只搭运行时脚手架。",
+          "tourOrder": 3
+        }
+      ]
+    },
+    "tools/test.py": {
+      "overview": "评测 CLI 入口：加载 config/checkpoint，构建测试 dataloader，在分布式下调用 custom_multi_gpu_test，并在 rank0 上 dump 结果或 dataset.evaluate。规划指标（L2、碰撞率）最终经 dataset.evaluate 汇总，本文件是复现与对比的代码入口。",
+      "sections": [
+        {
+          "title": "评测参数与校验",
+          "lineRange": [
+            1,
+            105
+          ],
+          "explanation": "要求至少指定 --out/--eval/--format-only/--show 之一；默认 launcher 为 pytorch。`--eval` 传入的 metric 会进入 dataset.evaluate，规控评测 planning 时需与配置里的 evaluation 字段对齐。",
+          "tourOrder": 3
+        },
+        {
+          "title": "Plugin、数据与模型",
+          "lineRange": [
+            108,
+            220
+          ],
+          "explanation": "同样动态导入 plugin 以注册 UniAD 模块；test dataset 设为 test_mode，并用项目内 build_dataloader。模型 train_cfg 置空后 load_checkpoint，可选 fuse_conv_bn。此处构建的是完整 E2E 图，推理时会跑到 planning_head。",
+          "tourOrder": 3
+        },
+        {
+          "title": "分布式推理与评估",
+          "lineRange": [
+            222,
+            263
+          ],
+          "explanation": "非分布式路径被 assert False 禁用，强制走 MMDistributedDataParallel + custom_multi_gpu_test。rank0 写 pkl，并调用 dataset.evaluate 打印指标。规控复现 README 中的 Col./L2 数字，最终就落在这一步的 outputs 上。",
+          "tourOrder": 3
+        }
+      ]
+    },
+    "tools/uniad_dist_train.sh": {
+      "overview": "分布式训练的 shell 包装：根据 GPU 数计算 nproc/nnodes，用 torchrun 拉起 train.py，并固定 --deterministic 与 work-dir。对照 TRAIN_EVAL 文档中的两阶段命令，理解实验如何从文档落到进程拓扑。",
+      "sections": [
+        {
+          "title": "GPU 拓扑与目录",
+          "lineRange": [
+            1,
+            22
+          ],
+          "explanation": "CFG/GPUS 为主要入参；每节点最多 8 卡，据此推导 NNODES。WORK_DIR 由 config 路径把 configs 替换成 work_dirs，日志写入 logs/。规控多机对比规划实验时，可覆盖 MASTER_ADDR/PORT/RANK。",
+          "tourOrder": 3
+        },
+        {
+          "title": "torchrun 启动训练",
+          "lineRange": [
+            24,
+            35
+          ],
+          "explanation": "PYTHONPATH 指向仓库根后调用 torchrun → train.py，附加 --launcher pytorch、--deterministic 与 --work-dir。Shell 不包含模型逻辑；改 planning 行为应改 config 或 Python 头，而不是本脚本。",
+          "tourOrder": 3
+        }
+      ]
+    },
+    "projects/mmdet3d_plugin/uniad/detectors/bevformer.py": {
+      "overview": "BEVFormer 检测器：从多相机图像提取特征，融合历史 BEV，再经 pts_bbox_head 做检测。对规控而言，这里产出的带时序上下文的 BEV 平面特征，是后续 track/map/motion/occ/planning 共享的「可查询场景栅格状态」。",
+      "sections": [
+        {
+          "title": "初始化与时序缓存",
+          "lineRange": [
+            1,
+            63
+          ],
+          "explanation": "继承 MVXTwoStageDetector，可选 GridMask 增强。prev_frame_info 缓存 prev_bev、scene_token 与自车位姿/航向，推理时用 ego motion 对齐历史 BEV——规控可把它理解为规划前的局部坐标系状态递推。",
+          "tourOrder": 4
+        },
+        {
+          "title": "图像特征提取",
+          "lineRange": [
+            66,
+            107
+          ],
+          "explanation": "extract_img_feat 把 (B,N,C,H,W) 展平进 backbone/neck，再按相机维 reshape；支持 len_queue 以区分时序队列。输出多尺度 img_feats 是 SpatialCrossAttention 的 value 来源。",
+          "tourOrder": 4
+        },
+        {
+          "title": "训练：历史 BEV 与损失",
+          "lineRange": [
+            110,
+            233
+          ],
+          "explanation": "forward_pts_train 把 prev_bev 传入 head 算检测损失。obtain_history_bev 在 no_grad 下迭代队列帧只算 BEV；forward_train 取最后一帧为当前帧、前面为历史。这样规划侧看到的当前 BEV 已编码短时历史，而不回传整段历史梯度。",
+          "tourOrder": 4
+        },
+        {
+          "title": "推理与 ego 运动补偿",
+          "lineRange": [
+            235,
+            291
+          ],
+          "explanation": "换 scene 或关闭 video_test_mode 时清空 prev_bev；否则用 can_bus 位姿/航向差分修正 meta，再 simple_test 得到 new_prev_bev 与框结果。simple_test_pts 返回 bev_embed，供上游 UniAD 管线继续查询——这是规划头消费的空间底座接口。",
+          "tourOrder": 4
+        }
+      ]
+    },
+    "projects/mmdet3d_plugin/uniad/modules/transformer.py": {
+      "overview": "PerceptionTransformer 串联 BEV encoder 与 object decoder：先把多相机特征编码成 bev_embed，再用 object query 在 BEV 上解码检测状态。规控应关注 can_bus 如何注入自车状态，以及 decoder 输出的 query/reference 如何成为 track 与下游规划的输入。",
+      "sections": [
+        {
+          "title": "模块与嵌入初始化",
+          "lineRange": [
+            1,
+            98
+          ],
+          "explanation": "构建 encoder/decoder，并学习 level/cams embeds、reference_points 线性层与 can_bus_mlp。自车 can_bus（18 维）经 MLP 加到 BEV query 上，使栅格特征显式感知 ego 状态——规划接口里「自车状态」在感知侧的早期注入点。",
+          "tourOrder": 4
+        },
+        {
+          "title": "获取 BEV 特征",
+          "lineRange": [
+            100,
+            193
+          ],
+          "explanation": "get_bev_features 根据 ego 平移/旋转对 prev_bev 做 shift 与 rotate，拼接相机与 level 嵌入后送入 encoder。输出 bev_embed 形状对应 BEV 网格；后续 motion/planning 都在这张统一平面上做 query 交互。",
+          "tourOrder": 4
+        },
+        {
+          "title": "Query 解码与 forward",
+          "lineRange": [
+            195,
+            325
+          ],
+          "explanation": "get_states_and_refs / forward 将 object_query_embed 拆成 query_pos 与 query，生成 reference_points，经 decoder 以 bev_embed 为 value 迭代精炼。返回的 inter_states、reference 是检测/跟踪框回归的直接来源；规控可把 object query 理解为场景中动态参与者的可微状态向量。",
+          "tourOrder": 4
+        }
+      ]
+    },
+    "projects/mmdet3d_plugin/uniad/modules/encoder.py": {
+      "overview": "BEVFormerEncoder 与 BEVFormerLayer：生成 3D/2D 参考点，把 BEV pillar 投影到各相机，再按层执行 TemporalSelfAttention 与 SpatialCrossAttention。这是「多相机像素 → 时序 BEV 栅格」的几何与注意力核心，规划查询的空间坐标语义在此确立。",
+      "sections": [
+        {
+          "title": "参考点生成",
+          "lineRange": [
+            1,
+            87
+          ],
+          "explanation": "get_reference_points 在 dim='3d' 时于每个 BEV 格子沿高度采多个 pillar 点（供 SCA）；dim='2d' 时生成 BEV 平面网格（供 TSA）。这些归一化坐标定义了后续碰撞/占用与规划共用的 BEV 度量空间。",
+          "tourOrder": 4
+        },
+        {
+          "title": "相机点采样",
+          "lineRange": [
+            89,
+            144
+          ],
+          "explanation": "point_sampling 强制 fp32：把参考点从 pc_range 还原到 lidar，经 lidar2img 投影，并生成 bev_mask（深度与图像边界有效性）。无效投影不参与注意力，避免把相机视野外的噪声灌进 BEV——对规划安全相关特征纯度很重要。",
+          "tourOrder": 4
+        },
+        {
+          "title": "Encoder 前向",
+          "lineRange": [
+            146,
+            235
+          ],
+          "explanation": "forward 组合 ref_3d/ref_2d，用 shift 对齐历史帧参考点；有 prev_bev 时把历史与当前堆成 hybrid 供 TSA。逐层调用 BEVFormerLayer，输出更新后的 BEV query。规控可把 shift 理解为自车运动补偿下的栅格对齐。",
+          "tourOrder": 4
+        },
+        {
+          "title": "BEVFormerLayer 注意力序",
+          "lineRange": [
+            238,
+            402
+          ],
+          "explanation": "operation_order 固定为 self_attn→norm→cross_attn→ffn（共 6 步）：先 TemporalSelfAttention 融合 prev_bev，再 SpatialCrossAttention 用 ref_3d 与 reference_points_cam 从多相机取值。先时序后空间，使规划看到的 BEV 同时含历史动态与当前观测。",
+          "tourOrder": 4
+        }
+      ]
+    },
+    "projects/mmdet3d_plugin/uniad/modules/spatial_cross_attention.py": {
+      "overview": "SpatialCrossAttention 与 MSDeformableAttention3D：用 3D deformable attention 把各相机特征稀疏采样到 BEV query。这是感知侧「图像→BEV」的关键算子；规控不必深挖 CUDA，但应理解每个 BEV 格如何聚合可见相机上的局部特征。",
+      "sections": [
+        {
+          "title": "SCA 模块结构",
+          "lineRange": [
+            1,
+            72
+          ],
+          "explanation": "SpatialCrossAttention 包装 MSDeformableAttention3D，并带 output_proj。num_cams 默认 6，与 nuScenes 环视一致；每个 BEV query 只与投影命中的相机交互。",
+          "tourOrder": 4
+        },
+        {
+          "title": "按相机重排与聚合",
+          "lineRange": [
+            74,
+            174
+          ],
+          "explanation": "forward 根据 bev_mask 找出每相机可见的 query 索引，rebatch 到固定 max_len 以省显存；deformable attention 后把结果累加回 slots，再按命中相机数平均并残差连接。设计要点：相机与 BEV 的交互是稀疏的，不是全连接。",
+          "tourOrder": 4
+        },
+        {
+          "title": "3D 可变形注意力",
+          "lineRange": [
+            177,
+            270
+          ],
+          "explanation": "MSDeformableAttention3D 学习 sampling_offsets 与 attention_weights，对多尺度 value 做稀疏采样。初始化用极坐标网格偏置 offsets，稳定早期训练。num_points 与 pillar 高度锚点共同决定每个 BEV 格从图像采多少点。",
+          "tourOrder": 4
+        },
+        {
+          "title": "采样位置与 CUDA 路径",
+          "lineRange": [
+            272,
+            398
+          ],
+          "explanation": "当 reference_points 末维为 2 时，按 num_Z_anchors 展开，把 offsets 加到各高度锚点投影上，得到 sampling_locations，再走 CUDA/pytorch deformable attn。注释阐明：每个 BEV query 对应多个高度锚点×每锚点多个采样点——这是 BEV 柱体在图像上的可微采样实现。",
+          "tourOrder": 4
+        }
+      ]
+    },
+    "projects/mmdet3d_plugin/uniad/detectors/uniad_e2e.py": {
+      "overview": "UniAD 端到端检测器：在 UniADTrack 之上挂接 seg/motion/occ/planning 头，按层次前向并汇总加权损失。规控阅读重点是训练/推理时 outs_track → outs_motion → outs_occ → planning 的数据流，以及 command、sdc_planning、gt_future_boxes 等规划接口字段。",
+      "sections": [
+        {
+          "title": "多任务头与损失权重",
+          "lineRange": [
+            1,
+            84
+          ],
+          "explanation": "构造时按需 build_head 四个任务头，并用 task_loss_weight 约束 track/map/motion/occ/planning 五类前缀。with_*_head 属性控制阶段配置是否启用规划等模块——stage1 通常无 planning，stage2 全开。",
+          "tourOrder": 5
+        },
+        {
+          "title": "训练层次前向",
+          "lineRange": [
+            86,
+            233
+          ],
+          "explanation": "forward_train 先 forward_track_train 得 bev_embed 与 track 输出；再 map（seg）、motion（吃 track/seg）、occ（吃 motion query/traj）、planning（吃 bev、outs_motion、command、sdc_planning 与 gt_future_boxes）。损失经 loss_weighted_and_prefixed 加前缀；无 track query 时 occ 用零占位。这是 perception→prediction→planning 在代码里的显式流水线。",
+          "tourOrder": 5
+        },
+        {
+          "title": "推理流水线",
+          "lineRange": [
+            235,
+            351
+          ],
+          "explanation": "forward_test 维护 scene/prev_bev 与 can_bus 差分，调用 simple_test_track 后依次跑 seg/motion/occ/planning。规划结果写入 result['planning']，同时打包 planning_gt（含 command、sdc_planning）供评测。规控应盯 result_planning 中的自车轨迹与碰撞相关输出。",
+          "tourOrder": 5
+        },
+        {
+          "title": "结果清理",
+          "lineRange": [
+            354,
+            363
+          ],
+          "explanation": "pop_elem_in_result 去掉 query/embedding 等大张量及指定键，减小 dump 体积。评测规划指标不需要中间 query，但调试接口时要在 pop 之前抓 track_query、sdc_embedding 等。",
+          "tourOrder": 5
+        }
+      ]
+    },
+    "projects/mmdet3d_plugin/uniad/detectors/uniad_track.py": {
+      "overview": "UniADTrack 维护 BEV 编码、object/ego query、MemoryBank 与跨帧关联，向上游提供 bev_embed、track_query_embeddings 与 sdc_embedding。这是规划头获取「他车/自车持久化状态」的来源；理解 query track 生命周期是读懂规划输入的前提。",
+      "sections": [
+        {
+          "title": "跟踪器构造",
+          "lineRange": [
+            1,
+            151
+          ],
+          "explanation": "初始化 backbone/neck、可选冻结策略、query_embedding（含第 901 个 ego/SDC query）、RuntimeTrackerBase、QueryInteractionModule、MemoryBank 与匹配损失。queue_length 与 freeze_bev_encoder 对应两阶段训练策略：stage2 常冻 BEV，专注 task query。",
+          "tourOrder": 5
+        },
+        {
+          "title": "空轨迹与速度更新",
+          "lineRange": [
+            153,
+            286
+          ],
+          "explanation": "_generate_empty_tracks 为每个 query 准备 ref_pts、pred_boxes、mem_bank 等字段。velo_update 用预测速度与 l2g 变换把参考点推到下一帧 lidar 坐标——跨帧关联的运动学先验，类似规控里的恒速外推。",
+          "tourOrder": 5
+        },
+        {
+          "title": "BEV 获取与单帧训练",
+          "lineRange": [
+            316,
+            474
+          ],
+          "explanation": "get_bevs/get_history_bev 产出 bev_embed；_forward_single_frame_train 在 BEV 上 get_detections，匹配 GT，选出 active track query 与 index 900 的 SDC query，再经 MemoryBank 与 QIM 更新。输出的 track_query_embeddings / sdc_embedding 直接喂给 motion 与 planning。",
+          "tourOrder": 5
+        },
+        {
+          "title": "多帧训练入口",
+          "lineRange": [
+            476,
+            616
+          ],
+          "explanation": "forward_track_train 按 clip 逐帧调用单帧前向，组装 GT Instances（含 past_traj 与 sdc_boxes）。最后抽出 bev、track/sdc 相关键并返回 criterion.losses_dict。upsample_bev_if_tiny 把 100×100 BEV 升到 200×200，保证下游头分辨率一致。",
+          "tourOrder": 5
+        },
+        {
+          "title": "推理跟踪与结果解码",
+          "lineRange": [
+            619,
+            849
+          ],
+          "explanation": "simple_test_track 在场景内持久化 test_track_instances 与 prev_bev；单帧推理先 velo_update，再检测、track_base 分配 ID、筛选 active/SDC query。_track_instances2results 经 bbox_coder 解码 3D 框与 track_ids，形成规控可读的目标列表接口。",
+          "tourOrder": 5
+        }
+      ]
+    },
+    "projects/mmdet3d_plugin/uniad/dense_heads/track_head.py": {
+      "overview": "BEVFormerTrackHead 在 BEV 上解码检测/跟踪：生成 bev_embed，用 object query 回归 3D 框、类别与过去/未来短轨迹。规控视角下，它提供动态参与者的稳定 query 与框状态，是规划条件输入中「谁在哪、短时运动如何」的前半段。",
+      "sections": [
+        {
+          "title": "Head 配置与分支",
+          "lineRange": [
+            1,
+            139
+          ],
+          "explanation": "设置 bev_h/w、code_size=10 的 3D 框编码、past_steps/fut_steps 轨迹长度，并克隆 cls/reg/past_traj 分支。bev_embedding 为每个 BEV 格提供可学习 query；code_weights 降低速度维权重。",
+          "tourOrder": 6
+        },
+        {
+          "title": "BEV 与检测解码",
+          "lineRange": [
+            141,
+            237
+          ],
+          "explanation": "get_bev_features 调用 transformer 编码多相机特征；get_detections 用 get_states_and_refs 迭代 decoder，逐层输出分类、框回归与 (past+fut)×2 轨迹。参考点经 sigmoid/pc_range 映回米制坐标——这是下游规划使用的几何量纲。",
+          "tourOrder": 6
+        },
+        {
+          "title": "匹配与单层损失",
+          "lineRange": [
+            239,
+            416
+          ],
+          "explanation": "匈牙利匹配得到正负样本后，分类用 Focal/CE，框用加权 L1（normalize_bbox）。虽然完整 track 匹配更多在 UniADTrack.criterion，本 head 的 loss API 仍体现 DETR 式监督，帮助理解 query↔GT 对齐如何稳定跟踪 ID。",
+          "tourOrder": 6
+        },
+        {
+          "title": "多层损失与框输出",
+          "lineRange": [
+            418,
+            534
+          ],
+          "explanation": "loss 对每个 decoder 层算 loss_cls/loss_bbox；get_bboxes 解码并调整 z 到底面，返回 boxes/scores/labels/index/mask。规控联调时可用这些解码框核验 track 输入是否与规划坐标系一致。",
+          "tourOrder": 6
+        }
+      ]
+    },
+    "projects/mmdet3d_plugin/uniad/dense_heads/panseg_head.py": {
+      "overview": "PansegformerHead 在 BEV 特征上做全景分割（panoptic segmentation），把地图元素拆成 things（车道线/人行横道等实例）与 stuff（可行驶区域）。对规控工程师而言，它输出的 lane / drivable 掩码是后续 motion 与 planning 的静态约束来源；`args_tuple` 还会把 lane query 传给 MotionHead。本文件对应 tour 第 6 步「Track 与 Map 头」。",
+      "sections": [
+        {
+          "title": "类定义与初始化",
+          "lineRange": [
+            23,
+            119
+          ],
+          "explanation": "`PansegformerHead` 继承 `SegDETRHead`，在 BEV 网格（`bev_h/bev_w`）与 `pc_range` 上工作。初始化时分别构建 things / stuff 的 mask transformer（`things_mask_head`、`stuff_mask_head`），并配置带 mask 的 Hungarian assigner。things/stuff 阈值与重叠阈值控制后处理合并质量，直接影响可行驶区与车道掩码的干净程度。",
+          "tourOrder": 6
+        },
+        {
+          "title": "分类回归分支构建",
+          "lineRange": [
+            121,
+            180
+          ],
+          "explanation": "`_init_layers` 为 DETR 式 location decoder 创建分类与 4 维框回归分支，并额外为 mask decoder 准备 `reg_branches2`、`cls_thing_branches`、`cls_stuff_branches`。`stuff_query` 是按 stuff 类别数学习的固定 query（如可行驶区域），与动态 things query 形成对照。权重初始化对 sigmoid 分类偏置与框尺度做了 DETR 常见处理。",
+          "tourOrder": 6
+        },
+        {
+          "title": "BEV 前向与 args_tuple",
+          "lineRange": [
+            181,
+            277
+          ],
+          "explanation": "`forward` 把扁平 BEV embedding reshape 成 `(B,C,H,W)`，经 deformable transformer 得到 memory 与 query，再逐层输出分类与归一化框。关键输出是 `args_tuple=(memory, memory_mask, memory_pos, query, ..., query_pos, hw_lvl)`：下游 MotionHead 会从中取出 lane query，把地图语义注入轨迹预测。规控视角下，这里完成了「BEV → 地图 query」的编码。",
+          "tourOrder": 6
+        },
+        {
+          "title": "Things/Stuff 损失编排",
+          "lineRange": [
+            281,
+            421
+          ],
+          "explanation": "`loss` 先按 `num_things_classes` 把 GT 切成 things 与 stuff，前若干 decoder 层只监督 things 的分类/框/IoU；最后一层走 `loss_single_panoptic` 同时监督 mask。损失用 `things_ratio/stuff_ratio` 加权，避免某一类样本主导。对规划条件输入来说，这保证了车道实例与可行驶背景都能被可靠学习。",
+          "tourOrder": 6
+        },
+        {
+          "title": "Query 过滤与匹配目标",
+          "lineRange": [
+            423,
+            668
+          ],
+          "explanation": "`filter_query` / `_filter_query_single` 用 location decoder 代价过滤低质量 query，再交给带 mask 的 assigner/sampler 生成分类与框目标。`get_targets_with_mask` 系列把 mask 也纳入匹配，使后续 mask decoder 只在可靠正样本上学习。设计动机是全景分割 query 很多，不先过滤会拖垮 mask 分支显存与收敛。",
+          "tourOrder": 6
+        },
+        {
+          "title": "Mask decoder 全景损失",
+          "lineRange": [
+            669,
+            1003
+          ],
+          "explanation": "`loss_single_panoptic` 在过滤后的 thing query 与固定 stuff query 上分别调用 `things_mask_head` / `stuff_mask_head`，输出各层中间 mask 与最终 mask，再叠加 Dice 等 mask 损失以及框/分类辅助损失。注意 stuff 有独立分类分支。这一段是 map 语义质量的核心监督，决定规划侧「哪里能开、哪里是车道边界」。",
+          "tourOrder": 6
+        },
+        {
+          "title": "训练测试与解码输出",
+          "lineRange": [
+            1005,
+            1311
+          ],
+          "explanation": "`forward_train` 跑分割并回传损失与 `pred_seg_dict`；`forward_test` 额外统计 drivable / lanes / divider / crossing / contour 的 IoU。`get_bboxes` 合并 things+stuff mask，按质量与重叠阈值做 mask-wise merging，最终给出 `drivable`、`lane`、`panoptic` 等字段。规控同学可把这些输出理解为传统 HD Map 图层的学习替代物。",
+          "tourOrder": 6
+        }
+      ]
+    },
+    "projects/mmdet3d_plugin/uniad/dense_heads/motion_head.py": {
+      "overview": "MotionHead 基于 track query 与地图 lane query，用多模态 intention anchors 预测他车/自车未来轨迹。训练时把 SDC query 拼到 track 末尾一起监督，再拆出 `sdc_traj_query` / `sdc_track_query` 交给 PlanningHead。对规控工程师，这里对应「交互对象的多假设预测」，是碰撞感知规划前必须读懂的中间表示。对应 tour 第 7 步。",
+      "sections": [
+        {
+          "title": "初始化与锚点加载",
+          "lineRange": [
+            21,
+            86
+          ],
+          "explanation": "构造函数设定预测步数、anchor 数、类别分组（`group_id_list`→`cls2group`）以及是否对 GT 做非线性平滑。随后调用基类方法加载 k-means anchors、构建轨迹损失与 MotionFormer 层。车辆类别列表 `vehicle_id_list` 用于后续只把车辆 query 传给 occupancy/planning，过滤行人等非关键交互对象。",
+          "tourOrder": 7
+        },
+        {
+          "title": "训练：拼接 SDC 与过滤",
+          "lineRange": [
+            88,
+            164
+          ],
+          "explanation": "`forward_train` 从 track 头取出 query/匹配索引/框，并把 SDC embedding 与自车未来轨迹 GT 拼到末尾，使运动头统一预测他车与自车。前向后先取出 SDC 相关 query，再按 `vehicle_id_list` 过滤其余 query。返回的 `outs_motion` 是 OccHead/PlanningHead 的上游接口，规控链路在这里完成「谁在动 → 轨迹 query」。",
+          "tourOrder": 7
+        },
+        {
+          "title": "测试前向与轨迹导出",
+          "lineRange": [
+            166,
+            209
+          ],
+          "explanation": "测试路径同样拼接 SDC track，调用 `forward` 后用 `get_trajs` 解码多层轨迹与分数。过滤逻辑把 SDC 标签强制为车类，并分离 `sdc_*` 字段。没有 GT 匹配时仍要保证 SDC query 始终存在，否则规划头拿不到自车意图表示。",
+          "tourOrder": 7
+        },
+        {
+          "title": "多模态 MotionFormer 前向",
+          "lineRange": [
+            211,
+            352
+          ],
+          "explanation": "核心 `forward`：用跟踪框中心生成 track positional embedding；把 k-means anchors 变换到 agent/scene 坐标系并编码；按类别组选择对应 mode embedding。`motionformer` 交互 track、lane 与 BEV，逐层回归相对位移再 `cumsum` 成绝对轨迹，并用 bivariate Gaussian 激活。输出含 `all_traj_preds/scores` 与中间 `traj_query`，后者供 occupancy 融合。",
+          "tourOrder": 7
+        },
+        {
+          "title": "Mode 分组与多层损失",
+          "lineRange": [
+            354,
+            443
+          ],
+          "explanation": "`group_mode_query_pos` 按目标类别映射到 anchor 组，避免用错行为簇（如行人 vs 车辆）。`loss` 对每个 decoder 层计算轨迹分类/回归及 minADE、minFDE、miss rate，主损失取最后一层，其余记为辅助 `d*.*`。多层监督是 DETR 风格稳定训练的关键。",
+          "tourOrder": 7
+        },
+        {
+          "title": "GT 匹配与损失计算",
+          "lineRange": [
+            445,
+            563
+          ],
+          "explanation": "`compute_matched_gt_traj` 按 track 匹配索引取 GT；可选 `nonlinear_smoother` 把 GT 轨迹投影到动力学可行域（SDC 暂不支持）。`compute_loss_traj` 只对匹配成功的 query 调 `loss_traj`。`get_trajs` 把各层预测整理成评测字典。规控侧可对照：预测损失指标与规划安全评估共用「位移误差」语言。",
+          "tourOrder": 7
+        }
+      ]
+    },
+    "projects/mmdet3d_plugin/uniad/dense_heads/occ_head.py": {
+      "overview": "OccHead 把 BEV 特征与实例 query 交互，输出当前到未来若干帧的实例级占用（occupancy）分割。它合并 motion 的轨迹/跟踪 query，用时序 transformer block 递推未来 BEV 状态。规划头在测试时用 `seg_out` 做碰撞优化；因此占用图是「未来空间被谁占用」的显式表示。对应 tour 第 7 步。",
+      "sections": [
+        {
+          "title": "占用头结构搭建",
+          "lineRange": [
+            22,
+            166
+          ],
+          "explanation": "初始化包含 BEV 采样/投影、下采样 Bottleneck、按未来帧数克隆的 temporal MLP / downscale / upsample，以及 CVT dense decoder。`mode_fuser` 与 `multi_query_fuser` 把多模态轨迹 query 与 track query 压成实例 query。Dice+Mask 损失负责像素级监督；`n_future` 与 receptive_field 对齐时序标签窗口。",
+          "tourOrder": 7
+        },
+        {
+          "title": "注意力 Mask 生成",
+          "lineRange": [
+            168,
+            196
+          ],
+          "explanation": "`get_attn_mask` 用实例 query 与当前 BEV state 做 einsum 得到 mask logits，阈值化后作为 transformer 的 attention mask，并上采样供辅助监督。全背景 mask 会被强制放开，避免 query 完全看不到特征。这是「实例引导占用」的关键机制：每个智能体只关注自己可能占据的区域。",
+          "tourOrder": 7
+        },
+        {
+          "title": "时序占用前向传播",
+          "lineRange": [
+            198,
+            269
+          ],
+          "explanation": "`forward` 对每个未来 block：下采样 BEV → temporal MLP 更新 query → 生成 attn mask → 若干 transformer 层让 BEV token 与实例 query 交互 → 上采样残差连接。最后 dense decoder 放大分辨率，再用 query 与未来特征 einsum 得到 `ins_occ_logits`。输出的未来占用序列直接服务规划碰撞检查。",
+          "tourOrder": 7
+        },
+        {
+          "title": "Query 融合与训练损失",
+          "lineRange": [
+            271,
+            406
+          ],
+          "explanation": "`merge_queries` 取最后一层 traj query，对 mode 做 max 融合，再与 track query/pos 拼接。`forward_train` 按匹配索引重排实例 GT，仅在过去帧全部有效时监督未来；主损失与 aux mask 损失共同约束。`bs==1` 的断言反映当前实现面向单卡序列样本。",
+          "tourOrder": 7
+        },
+        {
+          "title": "测试输出与标签处理",
+          "lineRange": [
+            408,
+            476
+          ],
+          "explanation": "`forward_test` 产出 `seg_out`（二值占用）与可选实例一致分割；可用 track score 加权 logits。`get_occ_labels` 裁剪到 `n_future+1` 帧；`get_ins_seg_gt` 把实例 id 重编号为连续值。规划碰撞优化读取的正是这里的 `seg_out`。",
+          "tourOrder": 7
+        }
+      ]
+    },
+    "projects/mmdet3d_plugin/uniad/dense_heads/motion_head_plugin/base_motion_head.py": {
+      "overview": "BaseMotionHead 抽出 MotionHead 的可复用搭建逻辑：轨迹损失、k-means intention anchors、MotionFormer 与多层分类/回归头，以及跟踪框中心的 BEV 归一化。它本身不做完整前向，但决定了多模态预测的「锚点先验 + Transformer 交互」骨架。对应 tour 第 7 步。",
+      "sections": [
+        {
+          "title": "损失与 Anchors 加载",
+          "lineRange": [
+            14,
+            45
+          ],
+          "explanation": "`_build_loss` 用 MMDet `build_loss` 注册轨迹损失，并准备 `Unflatten`（把回归展成 `predict_steps×5`）与 `LogSoftmax`（mode 概率）。`_load_anchors` 从 pickle 读入各类别组的 k-means 轨迹锚点。规控类比：anchors 相当于离散行为原语（直行/变道/转弯）的聚类中心。",
+          "tourOrder": 7
+        },
+        {
+          "title": "MotionFormer 与嵌入层",
+          "lineRange": [
+            47,
+            87
+          ],
+          "explanation": "`_build_layers` 创建可学习 motion query embedding、transformer 序列，以及把多层检测 query 融合的 MLP。三组 scene/agent embedding MLP 分别编码 agent 系锚点、带平移的场景锚点与仅旋转的偏移锚点；`boxes_query_embedding_layer` 编码检测框中心。多坐标系嵌入让同一组意图在不同自车位姿下可泛化。",
+          "tourOrder": 7
+        },
+        {
+          "title": "分类回归分支与中心提取",
+          "lineRange": [
+            89,
+            139
+          ],
+          "explanation": "`_init_layers` 为每个 transformer 层克隆 traj 分类（输出 1 维 mode logit）与回归（`predict_steps*5`，含高斯参数）头。`_extract_tracking_centers` 取框重力中心并按 `bev_range` 归一化到 [0,1]，供位置编码使用。这些中心是把检测框接到运动预测坐标系的桥梁。",
+          "tourOrder": 7
+        }
+      ]
+    },
+    "projects/mmdet3d_plugin/uniad/dense_heads/planning_head.py": {
+      "overview": "PlanningHeadSingleMode 是 UniAD 的规划核心：融合 SDC 的轨迹 query、跟踪 query 与导航命令，经 TransformerDecoder 与 BEV 交互后回归自车 waypoints。训练用 ADE + 多层 CollisionLoss；测试可选基于占用的 CasADi 碰撞优化。规控工程师应把它对照传统「参考线 + 横向控制目标」来理解端到端轨迹输出。对应 tour 第 8 步。",
+      "sections": [
+        {
+          "title": "规划头模块构建",
+          "lineRange": [
+            16,
+            93
+          ],
+          "explanation": "嵌入 3 类导航命令（`navi_embed`），用 MLP 融合三维 query，再用 3 层 TransformerDecoder 查询 BEV。`reg_branch` 输出 `planning_steps×2` 的平面位移；可挂多个 `loss_collision` 与可选 BEV adapter。`use_col_optim` 与 `col_optim_args` 控制测试期碰撞后处理强度（滤波半径、高斯 σ、碰撞权重）。",
+          "tourOrder": 8
+        },
+        {
+          "title": "训练与测试入口",
+          "lineRange": [
+            95,
+            137
+          ],
+          "explanation": "`forward_train` 从 `outs_motion` 取 SDC query 与 BEV 位置，训练时 `occ_mask=None`（碰撞优化仅测试启用），前向后算规划损失。`forward_test` 则注入 `outs_occflow['seg_out']` 作为占用约束。接口清晰地表达：规划依赖 motion 的自车表示，测试额外依赖 occupancy。",
+          "tourOrder": 8
+        },
+        {
+          "title": "Query 融合与轨迹回归",
+          "lineRange": [
+            139,
+            201
+          ],
+          "explanation": "track query detach 防梯度回灌感知；取最后一层多模态 `sdc_traj_query`，与 track/导航嵌入 concat 后 MLP+max 压成单 mode plan query。TransformerDecoder 以 plan query 为 Q、BEV 为 KV；回归增量经 `cumsum` 成绝对坐标，再做 bivariate Gaussian 激活。测试且开启优化时调用碰撞后处理。输出 `sdc_traj` 即自车规划轨迹。",
+          "tourOrder": 8
+        },
+        {
+          "title": "占用碰撞优化与损失",
+          "lineRange": [
+            203,
+            248
+          ],
+          "explanation": "`collision_optimization` 按规划时步从占用图提取障碍像素，转到米制坐标并按 `occ_filter_range` 过滤，再用 `CollisionNonlinearOptimizer` 在参考轨迹附近求解。`loss` 对多个膨胀宽度的 CollisionLoss 与 PlanningLoss（ADE）求和。训练侧用 GT 他车框避撞，测试侧用预测占用精修——两条路径共同服务安全。",
+          "tourOrder": 8
+        }
+      ]
+    },
+    "projects/mmdet3d_plugin/uniad/dense_heads/planning_head_plugin/collision_optimization.py": {
+      "overview": "CollisionNonlinearOptimizer 用 CasADi/IPOPT 在学习式规划轨迹附近做碰撞规避：决策变量是各时步 (x,y)，目标为贴合参考轨迹 + 对占用点的高斯惩罚。它展示 UniAD「神经网络出初值 + 可解释优化精修」的混合范式，是连接学习规划与传统优化/MPC 的关键接口。对应 tour 第 9 步。",
+      "sections": [
+        {
+          "title": "优化问题初始化",
+          "lineRange": [
+            16,
+            52
+          ],
+          "explanation": "构造时保存轨迹长度、`dt`、碰撞高斯 `sigma`、权重 `alpha_collision` 以及按时间排列的障碍像素 `obj_pixel_pos`。`_init_optimization` 创建 Opti 问题、决策变量、参数与目标，并配置安静的 IPOPT。状态维 `nx=2` 说明这里只优化平面位置，不做完整车辆动力学（对比 motion_optimization）。",
+          "tourOrder": 9
+        },
+        {
+          "title": "参考轨迹与求解接口",
+          "lineRange": [
+            54,
+            75
+          ],
+          "explanation": "`set_reference_trajectory` 把网络预测轨迹写入参数并用其作 warm-start；`solve` 返回 CasADi 解。接口刻意保持与 nuPlan 风格一致，便于规控同学替换求解器选项或调试。先设参考再求解，是典型的跟踪型非线性优化用法。",
+          "tourOrder": 9
+        },
+        {
+          "title": "决策变量与碰撞目标",
+          "lineRange": [
+            77,
+            115
+          ],
+          "explanation": "决策变量为整段 `(position_x, position_y)`；参数为参考轨迹。目标 = 参考跟踪（`sumsqr`）+ 对每个时步每个障碍点的高斯势场惩罚。`normalizer≈1/(2.507σ)` 近似一维高斯归一。无硬约束动力学，侧重「轻轻推离占用」；权重过大会偏离命令意图，过小则仍可能擦碰。",
+          "tourOrder": 9
+        }
+      ]
+    },
+    "projects/mmdet3d_plugin/uniad/dense_heads/motion_head_plugin/motion_optimization.py": {
+      "overview": "MotionNonlinearSmoother 同样基于 CasADi multiple-shooting，但状态为 (x,y,yaw,speed)、控制为 (curvature,accel)，带自行车模型 RK4 动力学与曲率/加速度/横向加速度等硬约束。它主要用于运动预测 GT 平滑（见 MotionHead 的 nonlinear_smoother），展示规控里「动力学可行」轨迹应满足的约束集合。对应 tour 第 9 步。",
+      "sections": [
+        {
+          "title": "平滑器初始化流程",
+          "lineRange": [
+            17,
+            56
+          ],
+          "explanation": "构造后立刻搭建完整 NLP：决策变量、参数、动力学、状态/控制约束与目标，默认 IPOPT。与碰撞优化不同，这里 `nx=4, nu=2`，明确区分状态与控制，更接近传统 MPC 轨迹平滑器。",
+          "tourOrder": 9
+        },
+        {
+          "title": "接口与决策变量定义",
+          "lineRange": [
+            58,
+            112
+          ],
+          "explanation": "`set_reference_trajectory` 写入当前状态 `x_curr` 与参考 (x,y,yaw)，并 warm-start。决策变量包含整段状态与控制，并派生 `curvature_rate`、`jerk`、`lateral_accel` 供代价与约束使用。参数化参考轨迹使同一问题结构可复用于不同样本。",
+          "tourOrder": 9
+        },
+        {
+          "title": "动力学与硬约束",
+          "lineRange": [
+            114,
+            169
+          ],
+          "explanation": "动力学采用自行车模型：位置由速度与航向积分，航向由 `speed*curvature`，速度由加速度；用 RK4 离散并 `subject_to` 闭合。控制限：曲率 ±1/5 m⁻¹、加速度 ±4 m/s²；状态限：速度 [0,35]、yaw rate、横向加速度。这些数值是可调的车辆可行域假设，规控实验常从这里入手。",
+          "tourOrder": 9
+        },
+        {
+          "title": "目标函数与初值校验",
+          "lineRange": [
+            171,
+            218
+          ],
+          "explanation": "阶段代价平衡贴合参考、减小曲率/加速度绝对值与变化率、抑制横向加速度；终端特别加大 yaw 权重以利于变道后朝向对齐。`_check_inputs` 校验维度，防止轨迹长度与 `trajectory_len+1` 不一致。对比 collision_optimization：这里强调可行平滑，那边强调避障势场。",
+          "tourOrder": 9
+        }
+      ]
+    },
+    "projects/mmdet3d_plugin/losses/planning_loss.py": {
+      "overview": "该文件定义规划训练的两类损失：PlanningLoss 用掩码加权的轨迹 L2（ADE 风格）拉近预测与 GT；CollisionLoss 在 BEV 上用膨胀后的自车矩形与未来他车框求相交面积作为碰撞惩罚。二者共同约束「贴合专家轨迹」与「不撞障碍」。对应 tour 第 10 步。",
+      "sections": [
+        {
+          "title": "轨迹 L2 规划损失",
+          "lineRange": [
+            15,
+            26
+          ],
+          "explanation": "`PlanningLoss` 对 `sdc_traj` 与 GT 前两维坐标求逐点欧氏距离，再用 `mask` 归一化求和。实现简单但关键：mask 处理可变有效时域，避免无效未来步污染梯度。规划头中的 `loss_ade` 即由此产生。",
+          "tourOrder": 10
+        },
+        {
+          "title": "BEV 碰撞损失",
+          "lineRange": [
+            29,
+            76
+          ],
+          "explanation": "`CollisionLoss` 用 `delta` 膨胀自车宽高（默认接近车辆尺寸），按 GT yaw 把预测位置变成四角点，与未来他车 BEV 角点做轴对齐相交面积累加。`inter_bbox` 用 min/max 角点近似 IoU 分子；多个 delta 配置可形成由紧到松的安全缓冲。注意这是可微训练信号，不是精确旋转矩形碰撞检测。",
+          "tourOrder": 10
+        }
+      ]
+    },
+    "projects/mmdet3d_plugin/losses/traj_loss.py": {
+      "overview": "TrajLoss 是运动预测主损失：按 minFDE/minADE 选出最佳 mode，对该 mode 做分类（负 log 概率）与回归（可选 bivariate NLL），并汇总 minADE、minFDE、miss rate。它把多模态预测训练成「至少一个 mode 贴近 GT」，与规划侧安全指标在位移误差语言上对齐。对应 tour 第 10 步。",
+      "sections": [
+        {
+          "title": "TrajLoss 前向组合",
+          "lineRange": [
+            15,
+            95
+          ],
+          "explanation": "`forward` 先算 minFDE 得到最佳 mode 索引，再算 miss rate 与 minADE；用 gather 取出最佳轨迹做回归（方差开启则 NLL，否则用 ADE）。分类损失是该 mode 的负 log-prob。总损失按 `cls/nll/minade/minfde` 权重相加。Winner-take-all mode 选择是 MTP/Multipath 常见做法，避免平均多个互斥意图。",
+          "tourOrder": 10
+        },
+        {
+          "title": "minADE 与轨迹 NLL",
+          "lineRange": [
+            97,
+            165
+          ],
+          "explanation": "`min_ade` 对所有 mode 计算掩码平均位移误差并取最小。`traj_nll` 把每步预测解释为二元高斯（μx,μy,σx,σy,ρ），计算 GT 的负对数似然并掩码平均。NLL 让模型表达不确定性，对规控融合（如协方差感知规划）更有价值，但也更难训稳。",
+          "tourOrder": 10
+        },
+        {
+          "title": "minFDE 与 Miss Rate",
+          "lineRange": [
+            167,
+            233
+          ],
+          "explanation": "`min_fde` 在有效末帧比较终点误差并选最佳 mode，常比 ADE 更能反映「最终意图是否对」。`miss_rate` 取各 mode 最大点距的最小值，若仍大于阈值（默认 2m）计为 miss。这些指标既是损失组件也是预测质量的规控可读报告。",
+          "tourOrder": 10
+        }
+      ]
+    },
+    "projects/mmdet3d_plugin/losses/mtp_loss.py": {
+      "overview": "MTPLoss 是更经典的 Multiple Trajectory Prediction 损失：用 minADE 选 mode，回归用 ADE 或 NLL，分类为最佳 mode 的 NLL，再用 alpha/beta 加权。与 TrajLoss 相比更精简，不含 minFDE/miss 加权项，适合作为备用或多路径基线。对应 tour 第 10 步。",
+      "sections": [
+        {
+          "title": "MTP 主损失前向",
+          "lineRange": [
+            15,
+            87
+          ],
+          "explanation": "`forward` 用 `min_ade` 选最佳 mode，gather 后计算 `l_reg` 与 `l_class`，总损失 `β·reg + α·class` 再乘 `loss_weight`。返回四元组便于日志拆分。实现注释写明兼容 Multipath「锚点残差」输出，说明 mode 选择与锚点机制解耦。",
+          "tourOrder": 10
+        },
+        {
+          "title": "共享度量辅助函数",
+          "lineRange": [
+            89,
+            221
+          ],
+          "explanation": "文件后半复用/平行实现 `min_ade`、`traj_nll`、`min_fde`、`miss_rate`。`traj_nll` 标有 DEBUG TODO，提醒方差分支需谨慎。与 `traj_loss.py` 重复是历史演进结果；配置里 MotionHead 通常挂 TrajLoss，但理解 MTP 有助于对照论文中的多模态训练范式。",
+          "tourOrder": 10
+        }
+      ]
+    },
+    "projects/mmdet3d_plugin/uniad/dense_heads/planning_head_plugin/planning_metrics.py": {
+      "overview": "PlanningMetric 在评测时累计规划 L2 误差与两类碰撞率（轨迹点占用碰撞、自车盒子占用碰撞）。它把预测轨迹栅格化到与 occupancy 对齐的 BEV，并排除 GT 本身已碰撞的时刻以免误罚。这是规控判断「模型是否真正服务安全可控驾驶」的量化抓手。对应 tour 第 10 步。",
+      "sections": [
+        {
+          "title": "BEV 参数与状态缓存",
+          "lineRange": [
+            15,
+            40
+          ],
+          "explanation": "用与 occ 一致的 grid（±50m、0.5m）生成 `dx/bx` 与 BEV 尺寸；自车宽高取 1.85×4.084。`add_state` 注册 `obj_col`、`obj_box_col`、`L2`、`total`，支持分布式 sum 归约。指标与占用网格对齐，才能公平比较规划与预测占用。",
+          "tourOrder": 10
+        },
+        {
+          "title": "占用碰撞评估",
+          "lineRange": [
+            43,
+            118
+          ],
+          "explanation": "`evaluate_single_coll` 把自车矩形采样为多边形像素，随轨迹平移后检查是否落在占用分割上。`evaluate_coll` 先翻坐标到评测系，统计点碰撞与盒碰撞，并 `logical_not(gt_box_coll)` 屏蔽 GT 已碰帧。这种「排除不可避免碰撞」的处理对开环规划评测很重要。",
+          "tourOrder": 10
+        },
+        {
+          "title": "L2 更新与最终聚合",
+          "lineRange": [
+            120,
+            148
+          ],
+          "explanation": "`compute_L2` 在 mask 下计算每未来步的欧氏误差；`update` 统一翻 x 符号后累加 L2 与碰撞计数；`compute` 除以样本总数得到平均指标。配置中的 `planning_evaluation_strategy`（uniad vs stp3）会进一步解释这些 L2 是「某时刻」还是「截至某时刻平均」——读指标时必须对齐策略。",
+          "tourOrder": 10
+        }
+      ]
+    },
+    "projects/configs/stage1_track_map/base_track_map.py": {
+      "overview": "Stage1 配置文件定义 UniAD 第一阶段（track+map）的模型、数据管线与优化超参，同时预置轨迹预测、occupancy、planning 相关全局变量（步数、碰撞优化开关、评测策略）。Stage2 会在此基础上加载权重并打开端到端规划训练。规控实验调损失权重、规划步数或是否启用 col_optim，通常从这里对照起。对应 tour 第 11 步。",
+      "sections": [
+        {
+          "title": "全局范围与任务超参",
+          "lineRange": [
+            1,
+            79
+          ],
+          "explanation": "文件头部设定点云范围、BEV 200×200、queue_length、以及 `predict_steps/modes`、`occ_n_future*`、`planning_steps`、`use_col_optim`、`planning_evaluation_strategy`。注释强调 uniAD 与 STP3/VAD 对 L2 定义不同。即便 stage1 主训 track+map，这些常量已为 stage2 规划链路预留接口。",
+          "tourOrder": 11
+        },
+        {
+          "title": "UniAD 感知跟踪主干",
+          "lineRange": [
+            81,
+            252
+          ],
+          "explanation": "`model` 类型为 `UniAD`：ResNet-101+DCN 图像骨干、FPN、BEVFormerTrackHead（时序自注意力+空间交叉注意力）。`loss_past_traj_weight=0.0` 与解冻 neck/BN 的注释对应复现说明。Score/QIM/MemoryBank 配置影响跟踪 query 稳定性，间接决定 motion/planning 上游质量。",
+          "tourOrder": 11
+        },
+        {
+          "title": "地图分割头配置",
+          "lineRange": [
+            253,
+            360
+          ],
+          "explanation": "`seg_head=PansegformerHead`：3 things + 1 stuff、Dice mask 损失、things/stuff 各自 SegMaskHead。Hungarian assigner（含 mask cost）与 PseudoSampler 对齐 panseg 训练。Stage1 的 map 能力在此完全打开；规划所需的静态约束依赖这一头收敛。",
+          "tourOrder": 11
+        },
+        {
+          "title": "E2E 数据管线字段",
+          "lineRange": [
+            361,
+            556
+          ],
+          "explanation": "`NuScenesE2EDataset` 的 train/test pipeline 不仅加载检测框，还收集未来轨迹、车道掩码、occflow 标签、`sdc_planning`/`command` 等。`GenerateOccFlowLabels` 与 `gt_future_boxes` 说明即便 stage1 评测侧重 det/track/map，数据侧已为预测与规划备好监督信号。`eval_mod` 控制当前阶段评哪些任务。",
+          "tourOrder": 11
+        },
+        {
+          "title": "优化器与训练日程",
+          "lineRange": [
+            557,
+            589
+          ],
+          "explanation": "AdamW + 余弦退火、骨干较小学习率、6 epoch、从 BEVFormer 预训练加载。`planning_evaluation_strategy` 传入 evaluation。`find_unused_parameters=True` 适配多任务头部分未参与 stage1 反传的情况。调规划相关实验时，常以本文件为 stage1 基线再对比 stage2 `base_e2e.py`。",
+          "tourOrder": 11
+        }
+      ]
+    },
+    "projects/configs/stage2_e2e/base_e2e.py": {
+      "overview": "Stage2 端到端训练的主配置：在继承 nus-3d 数据与 default_runtime 的基础上，组装完整 UniAD 模型（track/map/motion/occ/planning），并定义 E2E 数据管线、损失与评测策略。对规控工程师，本文件是把前文各头与损失「落到可运行超参」的入口——尤其可定位 planning_steps、use_col_optim、CollisionLoss 权重，以及从 stage1 track+map 权重 `load_from` 的联合优化路径。",
+      "sections": [
+        {
+          "title": "继承与场景几何",
+          "lineRange": [
+            1,
+            41
+          ],
+          "explanation": "通过 `_base_` 复用 nuScenes 3D 数据集与默认 runtime，并开启 `plugin` 加载 `projects/mmdet3d_plugin/`。`point_cloud_range` 与 `bev_h_/bev_w_`（200×200）共同定义 BEV 栅格覆盖约 ±51.2 m；`queue_length=3` 控制时序输入帧数。纯相机 `input_modality` 与 caffe 风格 `img_norm_cfg` 决定感知输入形态，后续规划头查询的空间坐标系都建立在这套范围之上。",
+          "tourOrder": 11
+        },
+        {
+          "title": "预测占用规划超参",
+          "lineRange": [
+            43,
+            71
+          ],
+          "explanation": "集中声明 motion/occ/planning 时间尺度：`predict_steps=12`、`predict_modes=6` 对应多模态轨迹；`planning_steps=6` 与 `use_col_optim=True` 开启规划步数与 CasADi 碰撞后处理。`planning_evaluation_strategy` 区分 UniAD（某时刻 L2）与 STP3/VAD（累计平均）指标解释，评测对比时务必与此一致。`occflow_grid_conf` 给出 0.5 m 占用栅格，是 occupancy 与规划碰撞感知的公共空间离散化。",
+          "tourOrder": 11
+        },
+        {
+          "title": "骨干冻结与跟踪匹配",
+          "lineRange": [
+            73,
+            139
+          ],
+          "explanation": "`type=\"UniAD\"` 声明端到端检测器；ResNet-101+DCNv2 骨干与 FPN 提取多尺度图像特征。Stage2 显式 `freeze_img_backbone/neck/bn/bev_encoder`，把学习容量留给下游头与规划。`qim_args`/`mem_args` 配置 query 交互与 MemoryBank；`ClipMatcher` + Hungarian 跟踪损失维护跨帧目标关联，为规划提供稳定的 SDC/他车 query 身份。",
+          "tourOrder": 11
+        },
+        {
+          "title": "BEV 跟踪头配置",
+          "lineRange": [
+            140,
+            245
+          ],
+          "explanation": "`BEVFormerTrackHead` 内嵌 `PerceptionTransformer`：encoder 用 TemporalSelfAttention + SpatialCrossAttention（MSDeformableAttention3D）把多相机特征融成带时序的 BEV；decoder 再解码检测 query。`past_steps`/`fut_steps` 与跟踪轨迹缓冲对齐。规控视角下，这里产出的 BEV 与 track query 是后续 motion/occ/planning 共享的「场景状态底座」，改 pc_range 时必须同步改本段与全局 range。",
+          "tourOrder": 11
+        },
+        {
+          "title": "地图分割头",
+          "lineRange": [
+            246,
+            333
+          ],
+          "explanation": "`PansegformerHead` 在 BEV 上做 things/stuff 联合分割（车道等），`SegDeformableTransformer` 负责 mask 解码。`loss_mask`（Dice）与带 mask 的 Hungarian assigner 强化实例边界质量。对规划而言，map 语义提供静态可行驶/车道约束；理解 `canvas_size` 与 BEV 对齐关系，有助于判断规划条件中「地图通道」的分辨率与覆盖。",
+          "tourOrder": 11
+        },
+        {
+          "title": "占用头配置",
+          "lineRange": [
+            334,
+            398
+          ],
+          "explanation": "`OccHead` 使用 `occflow_grid_conf`，经 BEV 投影与 5 层 DETR decoder 输出实例级未来占用。`FieryBinarySegmentationLoss`（top-k + future_discount）与 `DiceLossWithMasks` 监督时序占用；`test_with_track_score` 把跟踪置信度并入评测。规划头读的「未来谁占空间」主要来自此头，调节 `occ_n_future_plan` 与 loss 权重会直接影响碰撞感知信号强度。",
+          "tourOrder": 11
+        },
+        {
+          "title": "运动与规划头",
+          "lineRange": [
+            399,
+            474
+          ],
+          "explanation": "`MotionHead` 用 6 个 intention anchors（`anchor_info_path`）与 `MotionTransformerDecoder` 预测多模态轨迹，`TrajLoss` 组合 NLL/minFDE 等项；可选 `use_nonlinear_optimizer`。`PlanningHeadSingleMode` 设置 `planning_steps`、`PlanningLoss` 与三级 `CollisionLoss`（delta 0/0.5/1.0，权重递减），并 `use_col_optim`/`with_adapter` 开启碰撞优化与 adapter。规控实验改规划行为时，优先改本段损失权重与步数，而不是入口脚本。",
+          "tourOrder": 11
+        },
+        {
+          "title": "E2E 数据管线",
+          "lineRange": [
+            475,
+            596
+          ],
+          "explanation": "数据集切到 `NuScenesE2EDataset`。训练 pipeline 用 `LoadAnnotations3D_E2E` 载入未来标注与实例索引，再 `GenerateOccFlowLabels` 生成占用流 GT；`CustomCollect3D` 收集轨迹、车道、occ、以及 `sdc_planning`/`command` 等规划字段。测试管线同样保留 planning/occ 相关 keys，保证评测阶段能算规划指标。这是「模型吃什么监督」的清单，缺 key 会导致规划损失静默失效。",
+          "tourOrder": 11
+        },
+        {
+          "title": "DataLoader 与评测模组",
+          "lineRange": [
+            597,
+            671
+          ],
+          "explanation": "`data` 把 `predict_steps`、`past/fut_steps`、`occ_n_future`、`use_nonlinear_optimizer` 传入 dataset，使数据侧时间窗与模型头一致。`val`/`test` 的 `eval_mod` 列出 det/map/track/motion；规划评测另由 evaluation 配置中的 strategy 控制。分布式用 GroupSampler/Sampler 分流 shuffle 行为，保证时序样本组内完整性。",
+          "tourOrder": 11
+        },
+        {
+          "title": "优化器与权重加载",
+          "lineRange": [
+            672,
+            705
+          ],
+          "explanation": "AdamW（lr=2e-4，backbone lr_mult=0.1）+ CosineAnnealing，共 20 epoch；`evaluation.interval=20` 且传入 `planning_evaluation_strategy`。关键：`load_from = \"ckpts/uniad_base_track_map.pth\"` 从 stage1 权重热启，再联合优化含 planning 的全栈。`find_unused_parameters=True` 适配多头未全部参与反传的情况。调规划实验时，确认 load_from 与 freeze 标志与文档两阶段流程一致。",
+          "tourOrder": 11
+        }
+      ]
+    },
+    "projects/configs/bevformer/base_bevformer.py": {
+      "overview": "独立的 BEVFormer 检测配置，定义纯感知阶段的多相机 BEV 编码、检测头与 nuScenes 时序数据管线。它与 UniAD stage2 共享同一套 PerceptionTransformer/SpatialCrossAttention 几何与超参范式，是理解「规划可查询的 BEV 栅格状态」如何在更轻量检测设定下训练的对照基线；tour 第 11 步将其与 stage1/stage2 配置并列，便于对照继承关系。",
+      "sections": [
+        {
+          "title": "插件与 BEV 几何",
+          "lineRange": [
+            1,
+            37
+          ],
+          "explanation": "同样 `_base_` 继承 nus-3d 与 runtime，并启用 mmdet3d_plugin。`point_cloud_range`、`voxel_size`、`bev_h_/bev_w_=200` 与 UniAD 配置对齐，保证 BEV 物理尺度可比。`queue_length=4`（比 stage2 的 3 更长）控制时序帧队列；纯相机 modality 与 caffe normalize 与下游 UniAD 保持一致，便于权重与特征空间迁移。",
+          "tourOrder": 11
+        },
+        {
+          "title": "图像骨干与颈部",
+          "lineRange": [
+            39,
+            61
+          ],
+          "explanation": "`type='BEVFormer'`（非 UniAD）只做检测：ResNet-101 + DCNv2（后两 stage）提取特征，`frozen_stages=1` 仅冻浅层；FPN 输出 4 层 `_dim_=256` 特征供 BEV encoder 采样。与 stage2「整网 freeze 骨干」不同，这里骨干仍可学，目标是训好 BEV/检测底座。`use_grid_mask` 与 `video_test_mode` 增强鲁棒性并支持视频测试。",
+          "tourOrder": 11
+        },
+        {
+          "title": "感知 Transformer 头",
+          "lineRange": [
+            62,
+            160
+          ],
+          "explanation": "`BEVFormerHead` 配置与 UniAD track 头同构的 `PerceptionTransformer`：TemporalSelfAttention 融合历史 BEV，SpatialCrossAttention+MSDeformableAttention3D 从多相机采样；decoder 用 Multihead + CustomMSDeformableAttention 解码 900 个 query。`NMSFreeCoder` 与 HungarianAssigner3D 完成无 NMS 检测。规控同学应把本段读成「规划头最终依赖的空间编码模板」，改注意力层数/采样点数会改变 BEV 表达能力。",
+          "tourOrder": 11
+        },
+        {
+          "title": "检测数据管线",
+          "lineRange": [
+            162,
+            235
+          ],
+          "explanation": "`CustomNuScenesDataset` + temporal pkl；train pipeline 加载多视角图、光度扰动、3D 标注过滤、normalize/pad，最终 Collect `gt_bboxes_3d/gt_labels_3d/img`——没有 E2E 的轨迹/occ/planning keys。`data` 传入 `bev_size` 与 `queue_length`，与模型时序一致。对比 stage2 pipeline 可清晰看到：从检测到 E2E，数据侧增加了多少规划相关监督字段。",
+          "tourOrder": 11
+        },
+        {
+          "title": "训练调度与预训练",
+          "lineRange": [
+            239,
+            269
+          ],
+          "explanation": "AdamW + CosineAnnealing，24 epoch，每 6 epoch 评测；`load_from` 使用 `r101_dcn_fcos3d_pretrain.pth` 初始化骨干。日志与 checkpoint 按 interval 写出。相对 stage2 的 20 epoch 与 track_map 热启，本配置是更靠前的感知预训练/对照实验入口；理解这条权重链有助于规划实验选择合理初始化。",
+          "tourOrder": 11
+        }
+      ]
+    },
+    "docker/Dockerfile": {
+      "overview": "基于 CUDA 11.1.1 + cuDNN8 的 Ubuntu 20.04 开发镜像定义，按层安装系统库、PyTorch 1.9.1、MMCV/MMDet/MMSeg、mmdetection3d v0.17.1 与 UniAD 源码依赖。对应 tour 第 12 步：把文档中的安装路径固化为可复现环境，便于规控同学在一致栈上复现含 planning 的训练与评测。",
+      "sections": [
+        {
+          "title": "CUDA 基底与系统包",
+          "lineRange": [
+            1,
+            27
+          ],
+          "explanation": "选用 `nvidia/cuda:11.1.1-cudnn8-devel`（devel 含编译头文件，后续 MMCV/mmdet3d 扩展需要）。设置非交互 apt、时区与 NVIDIA compute/display 能力；修复 CUDA apt GPG 后安装 python3.8-dev、ninja、ffmpeg 与 OpenCV 相关系统库。分层把「少变的系统依赖」放前面，利于 Docker 缓存命中。",
+          "tourOrder": 12
+        },
+        {
+          "title": "PyTorch 与科学栈",
+          "lineRange": [
+            29,
+            38
+          ],
+          "explanation": "`TORCH_CUDA_ARCH_LIST` 声明常见 GPU 架构以便本地扩展编译；固定安装 `torch==1.9.1+cu111` 及对应 torchvision/torchaudio。随后钉死 numpy/scikit-image/pandas 等版本并装上 pyquaternion、tensorboard 等，避免与 OpenMMLab 旧栈冲突。版本钉扎对复现 planning 指标至关重要——随意升级 PyTorch 常导致 MMCV 算子不匹配。",
+          "tourOrder": 12
+        },
+        {
+          "title": "OpenMMLab 与 mmdet3d",
+          "lineRange": [
+            40,
+            55
+          ],
+          "explanation": "`FORCE_CUDA=1` 强制编译 CUDA 扩展；安装 mmcv-full 1.4.0（cu111/torch1.9）、mmdet 2.14.0、mmsegmentation 0.14.1，再 clone mmdetection3d v0.17.1 并以 editable 安装，最后把 `mmdet3d` 拷入 site-packages。这层把 UniAD 依赖的 3D 检测 API（dataset、bbox coder、runner）装齐，是配置文件里 `type='BEVFormer'/'UniAD'` 能被 registry 找到的前提。",
+          "tourOrder": 12
+        },
+        {
+          "title": "UniAD 源码与入口",
+          "lineRange": [
+            57,
+            66
+          ],
+          "explanation": "clone UniAD 仓库，`pip install -r requirements.txt`，并额外钉 `torchmetrics==0.8.2`（注释标明旧版才能跑通）。最后将 `python` 链到 `python3`，方便脚本默认解释器。项目代码放在镜像后层，改依赖时不必重装 CUDA/PyTorch；规控同学本地对照此文件即可对齐 training/planning 评测环境。",
+          "tourOrder": 12
+        }
+      ]
+    },
+    "projects/mmdet3d_plugin/datasets/data_utils/data_utils.py": {
+      "overview": "将检测结果转换为 NuScenes Box，并完成 lidar 到全局坐标系变换与地图信息提取。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/datasets/data_utils/rasterize.py": {
+      "overview": "将矢量地图线段栅格化为多通道 mask，支持方向离散化与重叠过滤。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/datasets/data_utils/trajectory_api.py": {
+      "overview": "封装 NuScenes 轨迹标签生成，包括 agent 未来/历史轨迹与 SDC 规划标签。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/datasets/data_utils/vector_map.py": {
+      "overview": "从 NuScenes 地图提取局部矢量化车道线、边界与人行横道样本。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/datasets/eval_utils/eval_utils.py": {
+      "overview": "运动感知检测评估核心：定义 DetectionMotionBox/Metrics，并实现 accumulate 与轨迹匹配。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/datasets/eval_utils/map_api.py": {
+      "overview": "NuScenes 高精地图 API，提供图层查询、几何提取、mask 渲染与车道拓扑操作。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/datasets/eval_utils/metric_utils.py": {
+      "overview": "计算轨迹预测指标 minADE、minFDE 与 miss rate 的工具函数。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/datasets/eval_utils/nuscenes_eval.py": {
+      "overview": "定制化 nuScenes 检测评估器，支持按可见性/重叠/token 过滤与 TP 曲线绘制。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/datasets/eval_utils/nuscenes_eval_motion.py": {
+      "overview": "运动预测评估入口 MotionEval，在检测匹配基础上累积轨迹指标与 EPA。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/datasets/nuscenes_e2e_dataset.py": {
+      "overview": "UniAD 端到端数据集，整合检测、跟踪、地图、占用与规划标注并驱动评估流程。",
+      "sections": []
+    },
+    "tools/analysis_tools/visualize/render/base_render.py": {
+      "overview": "可视化渲染基类，管理 matplotlib 画布的创建、重置与保存。",
+      "sections": []
+    },
+    "tools/analysis_tools/visualize/render/bev_render.py": {
+      "overview": "鸟瞰图渲染器，绘制标注、预测框、轨迹、地图、占用与规划结果。",
+      "sections": []
+    },
+    "tools/analysis_tools/visualize/render/cam_render.py": {
+      "overview": "多相机视角渲染器，将 3D 预测框与轨迹投影到图像平面。",
+      "sections": []
+    },
+    "tools/analysis_tools/visualize/run.py": {
+      "overview": "可视化工具入口，解析多任务预测结果并合成 BEV/相机视图与视频。",
+      "sections": []
+    },
+    "tools/analysis_tools/visualize/utils.py": {
+      "overview": "定义 AgentPredictionData，统一封装智能体预测框、轨迹与得分。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/datasets/pipelines/__init__.py": {
+      "overview": "数据增强流水线包入口，重新导出 formatting、loading、occflow 与 3D 变换组件。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/datasets/pipelines/formating.py": {
+      "overview": "扩展 DefaultFormatBundle3D，将 gt_adv_fut_traj 等规划相关字段打包为 DataContainer。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/datasets/pipelines/loading.py": {
+      "overview": "加载多视角图像（支持 Ceph）以及 E2E 所需的未来标注与实例索引。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/datasets/pipelines/occflow_label.py": {
+      "overview": "根据 3D 框生成占用流（occflow）标签，包括实例分割、中心偏移与光流。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/datasets/pipelines/transform_3d.py": {
+      "overview": "多视角 3D 数据增强与收集：填充、归一化、光度畸变、尺度变换与目标过滤。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/uniad/apis/test.py": {
+      "overview": "自定义多 GPU 测试流程，收集检测结果并计算占用 IoU 与 panoptic 指标。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/uniad/dense_heads/occ_head_plugin/__init__.py": {
+      "overview": "occ_head_plugin 包入口，导出 metrics、modules 与 utils 公共符号。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/uniad/dense_heads/occ_head_plugin/metrics.py": {
+      "overview": "占用评估指标：IntersectionOverUnion 与支持时序一致性的 PanopticMetric。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/uniad/dense_heads/occ_head_plugin/modules.py": {
+      "overview": "占用头网络组件：BEV 切片、MLP、卷积块、CVT Decoder 与 Bottleneck。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/uniad/dense_heads/occ_head_plugin/utils.py": {
+      "overview": "占用相关工具：BEV 网格参数计算、实例 ID 重映射与实例分割后处理。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/uniad/dense_heads/planning_head_plugin/__init__.py": {
+      "overview": "planning_head_plugin 包入口，导出碰撞优化与规划指标模块。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/__init__.py": {
+      "overview": "mmdet3d_plugin 包入口，聚合注册 assigner、coder、match cost、evaluation、pipelines、losses、backbone、optimizer 与 UniAD 子模块。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/core/bbox/match_costs/__init__.py": {
+      "overview": "match_costs 子包 barrel，导出 BBox3DL1Cost 与 DiceCost 供匈牙利匹配使用。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/core/bbox/match_costs/match_cost.py": {
+      "overview": "定义 3D bbox L1 与 Dice 匹配代价，用于 DETR 风格的一对一 label assignment。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/core/evaluation/__init__.py": {
+      "overview": "evaluation 子包入口，导入 CustomDistEvalHook 以完成注册。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/core/evaluation/eval_hooks.py": {
+      "overview": "自定义分布式评估 hook，支持动态调整验证间隔并调用 multi-GPU test。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/models/backbones/__init__.py": {
+      "overview": "backbones 子包 barrel，导出 VoVNet 骨干网络。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/models/backbones/vovnet.py": {
+      "overview": "实现 VoVNet 骨干网络及 OSA/eSE 模块，为 BEV 感知提供多尺度图像特征。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/models/opt/__init__.py": {
+      "overview": "opt 子包入口，导入 AdamW2 优化器实现。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/models/opt/adamw.py": {
+      "overview": "提供兼容旧版 PyTorch 的 AdamW2 优化器实现。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/uniad/__init__.py": {
+      "overview": "UniAD 子包入口，导入 dense_heads、detectors、hooks 与 modules。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/uniad/hooks/__init__.py": {
+      "overview": "uniad hooks 子包 barrel，导出 TransferWeight hook。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/uniad/hooks/custom_hooks.py": {
+      "overview": "定义 TransferWeight hook，定期将训练模型权重同步到 eval_model。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/datasets/nuscenes_bev_dataset.py": {
+      "overview": "自定义 nuScenes BEV 数据集，支持时序 queue 采样、多相机标定与定制评估。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/datasets/nuscenes_eval.py": {
+      "overview": "定制 nuScenes 检测评估：可见性/重叠过滤、GT 加载与 PR/TP 曲线渲染。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/models/hooks/__init__.py": {
+      "overview": "models/hooks 子包入口，导入 GradChecker。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/models/hooks/hooks.py": {
+      "overview": "定义 GradChecker hook，检测训练中未使用梯度的参数。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/models/utils/__init__.py": {
+      "overview": "models/utils barrel，导出 bricks、GridMask 与 visual 工具。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/models/utils/bricks.py": {
+      "overview": "提供 run_time 装饰器，用于 CUDA 同步计时性能剖析。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/models/utils/grid_mask.py": {
+      "overview": "实现 Grid / GridMask 数据增强，随机网格遮挡以提升鲁棒性。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/models/utils/visual.py": {
+      "overview": "可视化辅助：颜色转换与 tensor 网格保存。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/uniad/detectors/__init__.py": {
+      "overview": "detectors 子包 barrel，导出 BEVFormer 与 UniAD 端到端检测器。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/core/bbox/assigners/__init__.py": {
+      "overview": "3D bbox assigner 包入口，导出 HungarianAssigner3D 与 HungarianAssigner3DTrack。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/core/bbox/assigners/hungarian_assigner_3d.py": {
+      "overview": "基于 Hungarian matching 的 3D 目标分配器，用分类与回归代价将预测框匹配到 GT。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/core/bbox/assigners/hungarian_assigner_3d_track.py": {
+      "overview": "面向多目标跟踪的 3D Hungarian assigner，在跟踪场景下完成预测与 GT 的一对一匹配。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/core/bbox/coders/__init__.py": {
+      "overview": "3D bbox coder 包入口，导出 DETRTrack3DCoder 与 NMSFreeCoder。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/core/bbox/coders/detr3d_track_coder.py": {
+      "overview": "DETR 风格的 3D 跟踪 bbox 解码器，支持 top-k、NMS 与中心范围过滤。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/core/bbox/coders/nms_free_coder.py": {
+      "overview": "无 NMS 的 3D bbox 解码器，按分数 top-k 选取预测并做范围过滤。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/core/bbox/util.py": {
+      "overview": "提供 3D bbox 的 normalize/denormalize 工具，在 log 尺度与 sin/cos 旋转表示间转换。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/uniad/dense_heads/__init__.py": {
+      "overview": "UniAD dense heads 包入口，聚合感知、运动、占据、分割、规划与跟踪各 head。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/uniad/dense_heads/bevformer_head.py": {
+      "overview": "BEVFormer 检测头及其 GroupDETR 变体，在 BEV 特征上完成多类 3D 目标检测与损失计算。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/losses/__init__.py": {
+      "overview": "损失模块包入口，导出跟踪、轨迹、规划、占据与 Dice 等相关损失函数。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/losses/dice_loss.py": {
+      "overview": "实现 Dice loss 及其 nn.Module 封装，用于分割类任务的重叠度优化。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/losses/occflow_loss.py": {
+      "overview": "占据流相关损失：二值分割损失与带 mask 的 Dice loss，用于 occupancy 预测。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/losses/track_loss.py": {
+      "overview": "多帧跟踪匹配损失 ClipMatcher，按 clip 计算分类、框、轨迹与基数等损失。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/uniad/dense_heads/track_head_plugin/__init__.py": {
+      "overview": "跟踪头插件包入口，导出 MemoryBank、QueryInteractionModule、Instances 与 RuntimeTrackerBase。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/uniad/dense_heads/track_head_plugin/modules.py": {
+      "overview": "跟踪 query 交互模块与 MemoryBank，通过时序注意力更新与筛选活跃轨迹。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/uniad/dense_heads/track_head_plugin/track_instance.py": {
+      "overview": "Instances 容器，按字段管理跟踪对象属性并支持索引、拼接与设备迁移。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/uniad/dense_heads/track_head_plugin/tracker.py": {
+      "overview": "运行时跟踪基类，按分数与 IoU 更新轨迹 ID、消失计数与新生目标。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/datasets/__init__.py": {
+      "overview": "datasets 包入口，重新导出 NuScenesE2EDataset、CustomNuScenesDataset，并暴露 custom_build_dataset。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/datasets/builder.py": {
+      "overview": "构建 DataLoader 与自定义 dataset 的工厂模块，支持分布式采样、worker 种子初始化及 CBGS 等包装数据集。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/datasets/samplers/__init__.py": {
+      "overview": "samplers 子包入口，导出 DistributedGroupSampler、DistributedSampler 与 build_sampler。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/datasets/samplers/distributed_sampler.py": {
+      "overview": "自定义 DistributedSampler，在非 shuffle 场景下按 rank 划分样本索引并补齐到可整除长度。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/datasets/samplers/group_sampler.py": {
+      "overview": "按 flag 分组的分布式 GroupSampler，保证同一 group 样本尽量落在同一 GPU，并按 epoch 可复现打乱。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/datasets/samplers/sampler.py": {
+      "overview": "定义 SAMPLER Registry 与 build_sampler，供配置驱动构建各类采样器。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/uniad/apis/__init__.py": {
+      "overview": "UniAD 训练 API 入口，导出 custom_train_model 与 custom_train_detector。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/uniad/apis/mmdet_train.py": {
+      "overview": "自定义 detector 训练流程：构建 dataloader、DDP 封装、runner/hooks，并注册 CustomDistEvalHook 做验证。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/uniad/apis/train.py": {
+      "overview": "训练入口封装，按模型类型分发到 custom_train_detector、train_segmentor 或 train_detector。",
+      "sections": []
+    },
+    "tools/analysis_tools/benchmark.py": {
+      "overview": "推理性能基准工具：加载配置与权重，预热后统计 FPS。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/models/utils/functional.py": {
+      "overview": "运动/规划相关几何工具：双变量高斯激活、点归一化、2D 位置编码及 anchor/轨迹坐标变换。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/uniad/dense_heads/motion_head_plugin/__init__.py": {
+      "overview": "motion_head_plugin 包入口，导出 MotionTransformerDecoder、可变形注意力层与轨迹平滑相关符号。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/uniad/dense_heads/motion_head_plugin/modules.py": {
+      "overview": "运动 Transformer 解码器及 agent/map/intention 交互模块，融合静态与动态 embedding 做多步解码。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/uniad/dense_heads/motion_head_plugin/motion_deformable_attn.py": {
+      "overview": "运动专用 Transformer 注意力层与可变形注意力，以及按 mode 的 CustomModeMultiheadAttention。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/uniad/dense_heads/motion_head_plugin/motion_utils.py": {
+      "overview": "对 GT 未来轨迹调用 MotionNonlinearSmoother，按动态性与 ADE 筛选后输出平滑轨迹。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/uniad/modules/__init__.py": {
+      "overview": "UniAD transformer 模块包的 barrel 入口，重新导出 PerceptionTransformer、各类 attention 与 BEV encoder/decoder。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/uniad/modules/custom_base_transformer_layer.py": {
+      "overview": "定义可配置 operation_order 的自定义 Transformer 层基类，供 BEVFormerLayer 等扩展层继承。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/uniad/modules/decoder.py": {
+      "overview": "实现检测用 Transformer decoder 与自定义多尺度 deformable attention，并提供 inverse_sigmoid 工具。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/uniad/modules/multi_scale_deformable_attn_function.py": {
+      "overview": "封装 fp16/fp32 多尺度 deformable attention 的 CUDA autograd Function，供各 attention 模块调用。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/uniad/modules/temporal_self_attention.py": {
+      "overview": "实现 BEVFormer 时序自注意力 TemporalSelfAttention，融合历史 BEV 与当前帧特征。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/uniad/dense_heads/seg_head_plugin/__init__.py": {
+      "overview": "分割头插件包入口，导出 SegDETRHead、SegMaskHead、SegDeformableTransformer、assigner 与 IOU 工具。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/uniad/dense_heads/seg_head_plugin/seg_assigner.py": {
+      "overview": "分割任务的采样结果、伪采样器与 Hungarian assigner（过滤版/多信息版），用于 query-GT 匹配。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/uniad/dense_heads/seg_head_plugin/seg_deformable_transformer.py": {
+      "overview": "分割用 Deformable Transformer，生成 encoder proposal 并完成 decoder 交互与参考点预测。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/uniad/dense_heads/seg_head_plugin/seg_detr_head.py": {
+      "overview": "基于 DETR 的分割检测头 SegDETRHead，实现前向、损失、目标分配与 bbox 解码全流程。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/uniad/dense_heads/seg_head_plugin/seg_mask_head.py": {
+      "overview": "分割 mask 头及相关 Transformer 积木（Mlp、Attention、Block、DropPath），生成实例 mask。",
+      "sections": []
+    },
+    "projects/mmdet3d_plugin/uniad/dense_heads/seg_head_plugin/seg_utils.py": {
+      "overview": "提供分割 mask 的 IOU 计算工具函数，返回 IoU、分子与分母。",
+      "sections": []
+    },
+    "tools/create_data.py": {
+      "overview": "nuScenes 数据准备 CLI 入口，解析命令行参数并调用 converter 生成时序 info 与 2D annotation。",
+      "sections": []
+    },
+    "tools/data_converter/__init__.py": {
+      "overview": "data_converter 包占位初始化文件，使目录可作为 Python package 被导入。",
+      "sections": []
+    },
+    "tools/data_converter/uniad_nuscenes_converter.py": {
+      "overview": "UniAD 定制的 nuScenes 转换器，生成含 can-bus、未来轨迹与多传感器标定的 temporal info 及 COCO 风格 2D 标注。",
+      "sections": []
+    },
+    "CODE_OF_CONDUCT.md": {
+      "overview": "基于 Contributor Covenant 的社区行为准则，定义承诺、标准与四级执行指南。",
+      "sections": []
+    },
+    "requirements.txt": {
+      "overview": "列出 UniAD 运行所需的 Python 依赖及版本约束，如 opencv-python、einops、pytorch-lightning 与 torchmetrics。",
+      "sections": []
+    },
+    "docs/DATA_PREP.md": {
+      "overview": "说明如何下载并组织 nuScenes、CAN bus、Map 扩展，以及生成/下载 UniAD 训练所需的 infos 与 motion anchors，并给出推荐目录结构。",
+      "sections": []
+    },
+    "docs/INSTALL.md": {
+      "overview": "安装指南：创建 conda 环境、安装 PyTorch/mmcv/mmdet3d，以及拉取 UniAD 依赖与 HuggingFace 预训练权重。",
+      "sections": []
+    },
+    "tools/uniad_create_data.sh": {
+      "overview": "调用 create_data.py 从 nuScenes 生成 temporal train/val infos pkl 的便捷入口脚本。",
+      "sections": []
+    },
+    "tools/uniad_dist_eval.sh": {
+      "overview": "使用 torchrun 启动多 GPU 分布式评测，调用 test.py 并对 bbox 指标求值，日志写入 work_dirs。",
+      "sections": []
+    },
+    "tools/uniad_slurm_eval.sh": {
+      "overview": "通过 srun 在 Slurm 分区上提交 UniAD 评测任务，包装 tools/test.py 的 bbox 评估与可视化输出目录。",
+      "sections": []
+    },
+    "tools/uniad_slurm_train.sh": {
+      "overview": "通过 srun 在 Slurm 上提交分布式训练作业，包装 tools/train.py 并写入 work_dirs 日志。",
+      "sections": []
+    },
+    "tools/uniad_vis_result.sh": {
+      "overview": "调用 visualize/run.py，将预测 pkl 渲染为 demo 视频并可投影到相机视角。",
+      "sections": []
+    },
+    ".github/FUNDING.yml": {
+      "overview": "GitHub Sponsors 资助配置，指向 OpenDriveLab 组织及其它众筹平台占位字段。",
+      "sections": []
+    },
+    ".ua/config.json": {
+      "overview": "Understand-Anything 分析输出语言配置，将 outputLanguage 设为 zh。",
+      "sections": []
+    },
+    ".ua/tmp/ua-scan-stderr.txt": {
+      "overview": "项目扫描 stderr 摘要，记录 filesScanned=139 与 moderate 复杂度判定。",
+      "sections": []
+    },
+    "CITATION.cff": {
+      "overview": "Citation File Format 元数据，声明论文标题 Planning-oriented Autonomous Driving 与 Apache-2.0 许可。",
+      "sections": []
+    },
+    "projects/__init__.py": {
+      "overview": "projects 包占位 __init__，使配置与插件目录可作为 Python 包被导入。",
+      "sections": []
+    },
+    "projects/configs/_base_/datasets/nus-3d.py": {
+      "overview": "nuScenes 3D 检测基础数据集配置：点云范围、10 类类别、LiDAR pipeline 与 train/val/test data dict。",
+      "sections": []
+    },
+    "projects/configs/_base_/default_runtime.py": {
+      "overview": "默认运行时配置：checkpoint/log hooks、NCCL 分布式参数、日志级别与 train workflow。",
+      "sections": []
+    },
+    "tools/analysis_tools/__init__.py": {
+      "overview": "analysis_tools 包占位初始化文件。",
+      "sections": []
+    },
+    "tools/analysis_tools/analyze_logs.py": {
+      "overview": "解析 MMCV JSON 训练日志，提供迭代耗时统计与 loss/metric 曲线绘制 CLI。",
+      "sections": []
+    },
+    "tools/analysis_tools/visualize/bev_visual.py": {
+      "overview": "基于 nuScenes devkit 的 BEV/相机可视化工具，渲染 GT 与预测框、LiDAR 样本及多相机视图。",
+      "sections": []
+    }
+  }
+}
